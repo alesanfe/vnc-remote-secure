@@ -415,6 +415,7 @@ a { color: var(--accent-text); }
 /* Toolbar search/filter input — the repeated inline maxWidth on
    table search boxes, extracted so they stay consistent. */
 .toolbar-search { max-width: 200px; }
+.toolbar-filter { width: auto; padding: 0.45rem 0.5rem; font-size: .85rem; }
 
 /* Global status strip — one-line host health pinned above the page
    content (Kubernetes-dashboard style). Cells hide when idle. */
@@ -753,6 +754,9 @@ input, select, textarea {
   color: var(--text);
 }
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Browser-default placeholders fall below AA on dark surfaces — pin
+   them to --text-dim (4.5:1 on --bg) so hints stay readable. */
+input::placeholder, textarea::placeholder { color: var(--text-dim); opacity: 1; }
 label.check { display: flex; gap: 0.5rem; align-items: center; color: var(--text); }
 label.check input { width: auto; }
 

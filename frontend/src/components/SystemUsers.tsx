@@ -100,7 +100,7 @@ export default function SystemUsersSection({
           <thead>
             <tr>
               <th>{t('systemUsers.username')}</th>
-              <th>UID</th>
+              <th>{t('systemUsers.uid')}</th>
               <th>{t('systemUsers.home')}</th>
               <th>{t('systemUsers.actions')}</th>
             </tr>

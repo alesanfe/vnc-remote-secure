@@ -52,11 +52,11 @@ const CUSTOM_PERMISSIONS = [
 const WIZARD_STEPS = ['resources', 'permissions', 'limits', 'review'] as const;
 
 const TTL_PRESETS = [
-  { s: 900, label: '15 min' },
-  { s: 1800, label: '30 min' },
-  { s: 3600, label: '1 h' },
-  { s: 28800, label: '8 h' },
-  { s: 86400, label: '1 d' },
+  { s: 900, key: 'sessions.wizard.ttlPreset.900' },
+  { s: 1800, key: 'sessions.wizard.ttlPreset.1800' },
+  { s: 3600, key: 'sessions.wizard.ttlPreset.3600' },
+  { s: 28800, key: 'sessions.wizard.ttlPreset.28800' },
+  { s: 86400, key: 'sessions.wizard.ttlPreset.86400' },
 ];
 
 const WIZARD_DEFAULTS = {
@@ -77,11 +77,16 @@ const WIZARD_DEFAULTS = {
   label: '',
 };
 
-/** Human-readable TTL: minutes under an hour, hours under a day. */
-function fmtTtl(seconds: number): string {
-  if (seconds % 86400 === 0) return `${seconds / 86400} d`;
-  if (seconds % 3600 === 0) return `${seconds / 3600} h`;
-  return `${Math.round(seconds / 60)} min`;
+/** Human-readable TTL — localized units (min/h/days) via i18n keys. */
+function fmtTtl(
+  seconds: number,
+  t: (key: string, vars?: Record<string, string | number>) => string,
+): string {
+  if (seconds % 86400 === 0)
+    return t('common.unit.day', { count: seconds / 86400 });
+  if (seconds % 3600 === 0)
+    return t('common.unit.hour', { count: seconds / 3600 });
+  return t('common.unit.minute', { count: Math.round(seconds / 60) });
 }
 
 // Step-2 field rules mirror backend SessionCreateRequest — catching a
@@ -165,19 +170,23 @@ export default function Sessions() {
   // in the URL so going Back from a session detail restores it.
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') ?? '';
-  const setQuery = (v: string) =>
+  const roleFilter = searchParams.get('role') ?? '';
+  const setParam = (k: string, v: string) =>
     setSearchParams((p) => {
       const next = new URLSearchParams(p);
-      if (v) next.set('q', v); else next.delete('q');
+      if (v) next.set(k, v); else next.delete(k);
       return next;
     }, { replace: true });
+  const setQuery = (v: string) => setParam('q', v);
   const q = query.trim().toLowerCase();
-  const filtered = q
-    ? rows.filter((s) =>
-        [s.token_id, s.role, s.created_by, s.resource ?? '',
-         s.label ?? '', ...s.permissions]
-          .some((v) => String(v).toLowerCase().includes(q)))
-    : rows;
+  const sessionRoles = [...new Set(rows.map((s) => s.role))].sort();
+  const filtered = rows.filter((s) => {
+    if (roleFilter && s.role !== roleFilter) return false;
+    return !q ||
+      [s.token_id, s.role, s.created_by, s.resource ?? '',
+       s.label ?? '', ...s.permissions]
+        .some((v) => String(v).toLowerCase().includes(q));
+  });
 
   // Form state keeps `resource` as a plain string ('' = all); the
   // generated SessionCreateRequest type is applied at submit time.
@@ -562,7 +571,7 @@ export default function Sessions() {
                           className={form.ttl_seconds === p.s ? 'seg-on' : ''}
                           onClick={() =>
                             setForm({ ...form, ttl_seconds: p.s })}>
-                    {p.label}
+                    {t(p.key)}
                   </button>
                 ))}
                 <button type="button" role="radio"
@@ -724,7 +733,7 @@ export default function Sessions() {
               <dd>
                 {form.ttl_seconds === null
                   ? t('sessions.wizard.ttlNever')
-                  : fmtTtl(form.ttl_seconds)}
+                  : fmtTtl(form.ttl_seconds, t)}
               </dd>
               <dt>{t('sessions.wizard.restrictions')}</dt>
               <dd>
@@ -870,6 +879,17 @@ export default function Sessions() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        <select
+          className="toolbar-filter"
+          aria-label={t('sessions.filterRole')}
+          value={roleFilter}
+          onChange={(e) => setParam('role', e.target.value)}
+        >
+          <option value="">{t('sessions.allRoles')}</option>
+          {sessionRoles.map((r) => (
+            <option key={r} value={r}>{roleLabel(t, r)}</option>
+          ))}
+        </select>
         {selIds.length > 0 && (
           <button
             className="danger"

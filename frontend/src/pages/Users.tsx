@@ -34,15 +34,19 @@ export default function Users() {
   });
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
-  // Search term in the URL — Back from a user detail restores it.
+  // Search term + filters live in the URL — Back from a user detail
+  // restores them.
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') ?? '';
-  const setQuery = (v: string) =>
+  const roleFilter = searchParams.get('role') ?? '';
+  const stateFilter = searchParams.get('state') ?? '';
+  const setParam = (k: string, v: string) =>
     setSearchParams((p) => {
       const next = new URLSearchParams(p);
-      if (v) next.set('q', v); else next.delete('q');
+      if (v) next.set(k, v); else next.delete(k);
       return next;
     }, { replace: true });
+  const setQuery = (v: string) => setParam('q', v);
   // Pending destructive confirmation: which operator + which action.
   const [pending, setPending] = useState<{
     kind: 'revoke' | 'delete';
@@ -95,10 +99,16 @@ export default function Users() {
   });
 
   const qq = query.trim().toLowerCase();
-  const visible = (ops.data?.operators ?? []).filter((u) =>
-    !qq ||
-    [u.username, u.role, ...u.permissions]
-      .some((v) => String(v).toLowerCase().includes(qq)));
+  const roles = [...new Set(
+    (ops.data?.operators ?? []).map((u) => u.role))].sort();
+  const visible = (ops.data?.operators ?? []).filter((u) => {
+    if (roleFilter && u.role !== roleFilter) return false;
+    if (stateFilter === 'active' && u.disabled) return false;
+    if (stateFilter === 'disabled' && !u.disabled) return false;
+    return !qq ||
+      [u.username, u.role, ...u.permissions]
+        .some((v) => String(v).toLowerCase().includes(qq));
+  });
 
   return (
     <>
@@ -133,6 +143,27 @@ export default function Users() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        <select
+          className="toolbar-filter"
+          aria-label={t('users.filterRole')}
+          value={roleFilter}
+          onChange={(e) => setParam('role', e.target.value)}
+        >
+          <option value="">{t('users.allRoles')}</option>
+          {roles.map((r) => (
+            <option key={r} value={r}>{roleLabel(t, r)}</option>
+          ))}
+        </select>
+        <select
+          className="toolbar-filter"
+          aria-label={t('users.filterState')}
+          value={stateFilter}
+          onChange={(e) => setParam('state', e.target.value)}
+        >
+          <option value="">{t('users.allStates')}</option>
+          <option value="active">{t('users.statusActive')}</option>
+          <option value="disabled">{t('users.statusDisabled')}</option>
+        </select>
         <button type="button" onClick={() => setShowCreate(!showCreate)}>
           {showCreate ? t('common.cancel') : t('users.newOperator')}
         </button>
