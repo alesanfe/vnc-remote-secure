@@ -4,7 +4,7 @@ import {
   Check, Clock, File as FileIcon, Folder, Loader2, Pencil,
   Trash2, X,
 } from 'lucide-react';
-import { api, errText } from '../api';
+import { api, ApiError, errText } from '../api';
 import { useI18n } from '../i18n';
 import { LoadState, RelativeTime } from '../components/bits';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -73,6 +73,12 @@ export default function FilesPage() {
     queryFn: () => api.sessionContext(),
     retry: false,
   });
+  // Write controls only make sense inside a grant that carries
+  // file_transfer — a guest without it would just hit the 403 gate.
+  const canWrite = !sctx.data?.ephemeral ||
+    (sctx.data?.permissions ?? []).includes('file_transfer');
+  const forbidden =
+    list.error instanceof ApiError && list.error.status === 403;
 
   const patch = (id: number, p: Partial<Transfer>) =>
     setTransfers((ts) => ts.map((x) => x.id === id ? { ...x, ...p } : x));
@@ -177,14 +183,15 @@ export default function FilesPage() {
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        if (e.dataTransfer.files.length) {
+        if (canWrite && e.dataTransfer.files.length) {
           void runUploads(e.dataTransfer.files);
         }
       }}
     >
       <h1 className="page-title">{t('files.title')}</h1>
       <p className="muted">
-        {t('files.subtitle')}{' '}{t('files.dropHint')}
+        {t('files.subtitle')}{' '}
+        {canWrite ? t('files.dropHint') : t('files.readOnlyHint')}
       </p>
 
       <div className="toolbar" aria-label={t('files.breadcrumb')}>
@@ -209,45 +216,49 @@ export default function FilesPage() {
           </button>
         ))}
         <span className="spacer" />
-        <input
-          type="file"
-          ref={fileInput}
-          multiple
-          style={{ display: 'none' }}
-          onChange={(e) => {
-            if (e.target.files?.length) {
-              void runUploads(e.target.files);
-              e.target.value = '';
-            }
-          }}
-        />
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => fileInput.current?.click()}
-        >
-          {busy ? t('files.st.uploading') : t('files.upload')}
-        </button>
-        <input
-          style={{ maxWidth: 140 }}
-          aria-label={t('files.newDir')}
-          placeholder={t('files.newDir')}
-          value={newDir}
-          onChange={(e) => setNewDir(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && newDir.trim()) {
-              mkdir.mutate(newDir.trim());
-            }
-          }}
-        />
-        <button
-          type="button"
-          className="ghost"
-          disabled={!newDir.trim() || mkdir.isPending}
-          onClick={() => mkdir.mutate(newDir.trim())}
-        >
-          {t('files.mkdir')}
-        </button>
+        {canWrite && (
+          <>
+            <input
+              type="file"
+              ref={fileInput}
+              multiple
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                if (e.target.files?.length) {
+                  void runUploads(e.target.files);
+                  e.target.value = '';
+                }
+              }}
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => fileInput.current?.click()}
+            >
+              {busy ? t('files.st.uploading') : t('files.upload')}
+            </button>
+            <input
+              style={{ maxWidth: 140 }}
+              aria-label={t('files.newDir')}
+              placeholder={t('files.newDir')}
+              value={newDir}
+              onChange={(e) => setNewDir(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && newDir.trim()) {
+                  mkdir.mutate(newDir.trim());
+                }
+              }}
+            />
+            <button
+              type="button"
+              className="ghost"
+              disabled={!newDir.trim() || mkdir.isPending}
+              onClick={() => mkdir.mutate(newDir.trim())}
+            >
+              {t('files.mkdir')}
+            </button>
+          </>
+        )}
       </div>
 
       {transfers.length > 0 && (
@@ -295,7 +306,10 @@ export default function FilesPage() {
         </div>
       )}
       {error && <div className="error-box" role="alert">{error}</div>}
-      <LoadState q={list} error={t('files.loadError')}>
+      <LoadState q={list}
+                 error={forbidden ? t('files.forbidden')
+                                  : t('files.loadError')}
+                 hint={forbidden ? t('files.forbiddenHint') : undefined}>
 
       {list.data && (
         <div className="table-scroll"><table className="data">

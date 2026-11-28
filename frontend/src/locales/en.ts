@@ -18,6 +18,7 @@ export const en: Messages = {
   'err.generic': 'Something failed. Please try again.',
   'err.network': 'Cannot reach the service — check the network.',
   'err.unauthorized': 'Session expired — reload the page to sign back in.',
+  'err.forbidden': 'You do not have permission for this action.',
   'err.rateLimited': 'Too many requests — wait a moment and try again.',
 
   'nav.summary': 'Summary',
@@ -1281,6 +1282,11 @@ export const en: Messages = {
   'files.empty': 'Empty folder.',
   'files.truncated': 'Listing truncated: too many entries.',
   'files.loadError': 'Could not list the folder.',
+  'files.forbidden': 'Your link does not include file access.',
+  'files.forbiddenHint':
+    'Ask the operator for a link with the file-transfer permission ' +
+    'if you need to upload or download.',
+  'files.readOnlyHint': 'Browse the shared files.',
   'files.uploadError': 'Upload failed.',
   'files.mkdirError': 'Could not create the folder.',
   'files.renameError': 'Could not rename.',

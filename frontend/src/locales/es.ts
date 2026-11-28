@@ -18,6 +18,7 @@ export const es = {
   'err.generic': 'Algo falló. Inténtalo de nuevo.',
   'err.network': 'Sin conexión con el servicio — comprueba la red.',
   'err.unauthorized': 'Sesión caducada — recarga la página para volver a entrar.',
+  'err.forbidden': 'No tienes permiso para esta acción.',
   'err.rateLimited': 'Demasiadas solicitudes — espera un momento y reintenta.',
 
   'nav.summary': 'Resumen',
@@ -1331,6 +1332,11 @@ export const es = {
   'files.empty': 'Carpeta vacía.',
   'files.truncated': 'Listado truncado: demasiadas entradas.',
   'files.loadError': 'No se pudo listar la carpeta.',
+  'files.forbidden': 'Tu enlace no incluye acceso a archivos.',
+  'files.forbiddenHint':
+    'Pide al operador un enlace con el permiso de transferencia de ' +
+    'archivos si necesitas subir o descargar.',
+  'files.readOnlyHint': 'Consulta los archivos compartidos.',
   'files.uploadError': 'La subida falló.',
   'files.mkdirError': 'No se pudo crear la carpeta.',
   'files.renameError': 'No se pudo renombrar.',

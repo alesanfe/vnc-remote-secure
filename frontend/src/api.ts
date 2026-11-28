@@ -31,6 +31,7 @@ export function errText(
     // 'unauthorized' or 'Too many requests' tells the user nothing
     // about what to do next.
     if (e.status === 401) return t('err.unauthorized');
+    if (e.status === 403) return t('err.forbidden');
     if (e.status === 429) return t('err.rateLimited');
     return e.message;
   }
