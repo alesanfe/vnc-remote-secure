@@ -79,7 +79,7 @@ export default function GuestPage() {
     retry: false,
   });
   const logout = useMutation({
-    mutationFn: () => api.logout(),
+    mutationFn: () => api.guestLogout(),
     onSettled: () => {
       window.location.href = '/';
     },

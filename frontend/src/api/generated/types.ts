@@ -2654,6 +2654,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End the guest's own session artifact — expires the vnc_ephemeral cookie without revoking the share grant (a multi-use link survives one guest leaving; revocation stays an operator action). Idempotent: always 200 + Max-Age=0. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description HMAC bound to (vnc_op sid, vnc_csrf nonce). Obtain via GET /api/v1/me. Required on every mutation. */
+                    "X-CSRF-Token": components["parameters"]["csrfHeader"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Idempotent guest logout */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionLogoutResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/gamepad/stop": {
         parameters: {
             query?: never;
@@ -4361,6 +4400,13 @@ export interface components {
         LogoutResponse: {
             data: {
                 logged_out: boolean;
+            };
+            error: unknown;
+            request_id: string;
+        };
+        SessionLogoutResponse: {
+            data: {
+                ended: boolean;
             };
             error: unknown;
             request_id: string;

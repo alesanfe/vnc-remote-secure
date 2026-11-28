@@ -40,7 +40,7 @@ export default function GuestShell({ children }: { children: ReactNode }) {
     refetchInterval: 10_000,
   });
   const logout = useMutation({
-    mutationFn: () => api.logout(),
+    mutationFn: () => api.guestLogout(),
     onSettled: () => {
       window.location.href = '/';
     },

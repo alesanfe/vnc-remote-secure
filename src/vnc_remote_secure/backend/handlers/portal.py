@@ -4,6 +4,7 @@ import logging
 import math
 
 from vnc_remote_secure.backend.handlers.common import (
+    _actor_name,
     _err,
     _external_base,
     _ok,
@@ -176,6 +177,25 @@ def _post_session_preview(handler, query):
 
     audit_event("session_preview", detail=f"role={preview.get('role', '?')}")
     _ok(handler, preview)
+
+
+def _post_session_logout(handler, query):
+    """POST /session/logout — end the guest's own session artifact.
+
+    Expires the ``vnc_ephemeral`` cookie only. The share grant itself
+    is deliberately NOT revoked: a multi-use link is shared state —
+    one guest leaving must not kill the link for its other holders.
+    Revocation stays an operator action. Idempotent: even without a
+    resolvable session the cookie must die, so the response is always
+    200 + Set-Cookie Max-Age=0.
+    """
+    handler._queue_cookie(
+        "vnc_ephemeral=; Max-Age=0; HttpOnly; Path=/; SameSite=Strict"
+    )
+    from vnc_remote_secure.security.audit import audit_event
+
+    audit_event("guest_session_end", user=_actor_name(handler))
+    _ok(handler, {"ended": True})
 
 
 def _post_session_activate(handler, query):

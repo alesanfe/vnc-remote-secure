@@ -829,6 +829,14 @@ label.check input { width: auto; }
   padding: 0.75rem 1rem;
   margin-bottom: 1rem;
 }
+/* End-session action inside the share-grant banner — floats right so
+   it doesn't push the grant summary onto a second line. */
+.notice .banner-end {
+  float: right;
+  margin: -0.15rem -0.25rem 0 0.75rem;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.82rem;
+}
 .error-box {
   background: rgba(224, 91, 91, 0.12);
   border: 1px solid var(--fail);

@@ -821,6 +821,17 @@ components:
             logged_out: { type: boolean }
         error: { nullable: true }
         request_id: { type: string }
+    SessionLogoutResponse:
+      type: object
+      required: [data, error, request_id]
+      properties:
+        data:
+          type: object
+          required: [ended]
+          properties:
+            ended: { type: boolean }
+        error: { nullable: true }
+        request_id: { type: string }
     VersionResponse:
       type: object
       required: [data, error, request_id]
@@ -1753,7 +1764,11 @@ paths:
                 $ref: '#/components/schemas/SessionRevokeResponse'
   /logout:
     post:
-      summary: Revoke the operator session (vnc_op + vnc_csrf expire)
+      summary: >-
+        Revoke the operator session — vnc_op + vnc_csrf + vnc_session
+        expire, and vnc_ephemeral too (a browser holding both
+        identities leaves clean). The guest's share GRANT itself is
+        not revoked.
       x-required-permission: operator
       x-csrf-required: true
       x-rate-limit-scope: default
@@ -2519,6 +2534,27 @@ paths:
         '400': { description: Missing token }
         '403': { description: 'Invalid, expired or already used' }
         '429': { description: Rate limited }
+  /session/logout:
+    post:
+      summary: >-
+        End the guest's own session artifact — expires the
+        vnc_ephemeral cookie without revoking the share grant (a
+        multi-use link survives one guest leaving; revocation stays
+        an operator action). Idempotent: always 200 + Max-Age=0.
+      x-required-permission: session
+      x-csrf-required: true
+      x-rate-limit-scope: default
+      x-response-schema: SessionLogoutResponse
+      x-audit-event: guest_session_end
+      parameters:
+        - $ref: '#/components/parameters/csrfHeader'
+      responses:
+        '200':
+          description: Idempotent guest logout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionLogoutResponse'
   /gamepad/stop:
     post:
       summary: >-

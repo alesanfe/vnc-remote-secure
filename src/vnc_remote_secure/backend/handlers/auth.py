@@ -272,10 +272,10 @@ def _post_logout(handler, query):
     """POST /api/v1/logout — revoke this operator session.
 
     Revokes the ``vnc_op`` sid server-side (shared state — the cookie
-    stops working even if copied), then expires both session cookies
-    and every CSRF token minted for them. Idempotent: an already
-    revoked session still gets expired cookies. ``no-store`` keeps
-    the response out of caches.
+    stops working even if copied), then expires every session cookie
+    (operator + guest) and every CSRF token minted for them.
+    Idempotent: an already revoked session still gets expired cookies.
+    ``no-store`` keeps the response out of caches.
 
     Basic auth is stateless — a browser that still holds the
     credentials silently re-authenticates on the next request. This
@@ -323,6 +323,10 @@ def _post_logout(handler, query):
     handler._queue_cookie("vnc_op=; Max-Age=0; HttpOnly; Path=/; SameSite=Strict")
     handler._queue_cookie("vnc_csrf=; Max-Age=0; HttpOnly; Path=/; SameSite=Strict")
     handler._queue_cookie("vnc_session=; Max-Age=0; HttpOnly; Path=/; SameSite=Strict")
+    # A browser holding BOTH identities keeps the guest artifact alive
+    # after operator logout unless it dies here too — the grant itself
+    # survives (revocation stays an explicit operator action).
+    handler._queue_cookie("vnc_ephemeral=; Max-Age=0; HttpOnly; Path=/; SameSite=Strict")
     _ok(handler, {"logged_out": True})
 
 

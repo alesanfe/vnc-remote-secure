@@ -189,6 +189,16 @@ export const api = {
       resetCsrfToken();
     }
   },
+  /** Expire the vnc_ephemeral cookie — the guest's own session
+      artifact. Does NOT revoke the share grant: a multi-use link
+      stays alive for its other holders. */
+  guestLogout: async () => {
+    try {
+      await request('session/logout', { method: 'POST', body: '{}' });
+    } finally {
+      resetCsrfToken();
+    }
+  },
   /** Portal read-model — any authenticated portal identity (operator
       session or activated share-link cookie). Anonymous callers get
       401 and the portal page renders its restricted view. */

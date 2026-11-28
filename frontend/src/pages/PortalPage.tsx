@@ -163,9 +163,18 @@ function ServiceCards({ p }: { p: PortalData }) {
   );
 }
 
-/** Banner describing the share-link grant the recipient holds. */
+/** Banner describing the share-link grant the recipient holds. The
+    end-session button is the guest's only logout on `/` — the
+    GuestShell bar doesn't wrap this page. It expires the guest's own
+    cookie only; a multi-use grant survives for its other holders. */
 function EphemeralBanner({ ctx }: { ctx: SessionContext }) {
   const { t } = useI18n();
+  const end = useMutation({
+    mutationFn: () => api.guestLogout(),
+    onSettled: () => {
+      window.location.href = '/';
+    },
+  });
   const flags: string[] = [];
   if (ctx.view_only) flags.push(t('portal.banner.viewOnly'));
   if (ctx.no_terminal) flags.push(t('portal.banner.noTerminal'));
@@ -183,6 +192,14 @@ function EphemeralBanner({ ctx }: { ctx: SessionContext }) {
         </>
       ) : null}
       {flags.length > 0 && <> · {flags.join(' · ')}</>}
+      <button
+        type="button"
+        className="ghost banner-end"
+        disabled={end.isPending}
+        onClick={() => end.mutate()}
+      >
+        {t('guest.endSession')}
+      </button>
     </div>
   );
 }

@@ -106,6 +106,7 @@ from vnc_remote_secure.backend.handlers.portal import (
     _get_session_context,
     _get_status,
     _post_session_activate,
+    _post_session_logout,
     _post_session_preview,
 )
 from vnc_remote_secure.backend.handlers.power import (
@@ -373,6 +374,13 @@ _ROUTES = {
         "session.activate",
         "ephemeral_session_activate",
         "SessionActivateResponse",
+    ),
+    ("POST", "session/logout"): _Route(
+        _post_session_logout,
+        "session",
+        "default",
+        "guest_session_end",
+        "SessionLogoutResponse",
     ),
     # Local gamepad kill-switch (operator-only — the flag cuts remote
     # input injection even while a share session holds it).
