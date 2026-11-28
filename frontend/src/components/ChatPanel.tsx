@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, BellOff } from 'lucide-react';
-import { api, ApiError } from '../api';
+import { api, errText } from '../api';
 import { useI18n } from '../i18n';
 import { RelativeTime } from './bits';
 
@@ -31,7 +31,7 @@ export default function ChatPanel({ session }: { session?: string }) {
       });
     },
     onError: (e) =>
-      setError(e instanceof ApiError ? e.message : t('chat.sendError')),
+      setError(errText(e, t, 'chat.sendError')),
   });
 
   const messages = channel.data?.messages ?? [];

@@ -21,7 +21,7 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import { api, ApiError, type PortalData, type SessionContext } from '../api';
+import { api, ApiError, errText, type PortalData, type SessionContext } from '../api';
 import { metricText, RelativeTime } from '../components/bits';
 import { roleLabel, useI18n } from '../i18n';
 
@@ -201,8 +201,7 @@ function OperatorSessions({ p }: { p: PortalData }) {
       qc.invalidateQueries({ queryKey: ['sessions'] });
     },
     onError: (e) =>
-      setErr(e instanceof ApiError ? e.message
-                                   : t('portal.sessions.revokeError')),
+      setErr(errText(e, t, 'portal.sessions.revokeError')),
   });
   const sessions = p.sessions ?? [];
   return (
@@ -273,7 +272,7 @@ function GamepadSwitch({ p }: { p: PortalData }) {
     mutationFn: (stop: boolean) => api.gamepadControl(stop),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['portal'] }),
     onError: (e) =>
-      setErr(e instanceof ApiError ? e.message : t('common.error')),
+      setErr(errText(e, t, 'common.error')),
   });
   if (!enabled) return null;
   return (

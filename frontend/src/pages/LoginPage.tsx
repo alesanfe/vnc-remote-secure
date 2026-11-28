@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { api, ApiError, setCsrfToken } from '../api';
+import { api, ApiError, errText, setCsrfToken } from '../api';
 import {
   assertPasskey,
   WebAuthnCancelled,
@@ -57,7 +57,7 @@ export default function LoginPage({
       } else if (e instanceof ApiError && e.status === 401) {
         setError(t('login.invalidCredentials'));
       } else {
-        setError(e instanceof ApiError ? e.message : t('login.networkError'));
+        setError(errText(e, t, 'login.networkError'));
       }
     } finally {
       setBusy(null);

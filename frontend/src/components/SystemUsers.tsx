@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '../api';
+import { api, ApiError, errText } from '../api';
 import ConfirmDialog from './ConfirmDialog';
 import { LoadState } from './bits';
 import { useI18n } from '../i18n';
@@ -38,7 +38,7 @@ export default function SystemUsersSection({
         onStepUp(op, () => void run(op, fn));
         return;
       }
-      setError(e instanceof ApiError ? e.message : t('common.error'));
+      setError(errText(e, t, 'common.error'));
     });
 
   const invalidate = () =>

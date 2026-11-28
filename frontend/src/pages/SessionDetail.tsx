@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, ApiError, type AuditPage } from '../api';
+import { api, ApiError, errText, type AuditPage } from '../api';
 import ChatPanel from '../components/ChatPanel';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { RelativeTime, StatusBadge } from '../components/bits';
@@ -89,7 +89,7 @@ export default function SessionDetail({ tokenId }: { tokenId: string }) {
     },
     onError: (e) =>
       setMutError(
-        e instanceof ApiError ? e.message : t('sessions.revokeError')),
+        errText(e, t, 'sessions.revokeError')),
     onSettled: () => setConfirmRevoke(false),
   });
 
@@ -106,7 +106,7 @@ export default function SessionDetail({ tokenId }: { tokenId: string }) {
     },
     onError: (e) =>
       setMutError(
-        e instanceof ApiError ? e.message : t('sessions.labelError')),
+        errText(e, t, 'sessions.labelError')),
   });
 
   const s = detail.data?.session;

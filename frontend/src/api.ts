@@ -26,7 +26,14 @@ export function errText(
   t: (key: string, vars?: Record<string, string | number>) => string,
   fallbackKey = 'err.generic',
 ): string {
-  if (e instanceof ApiError) return e.message;
+  if (e instanceof ApiError) {
+    // Status-specific guidance beats the raw backend string — a bare
+    // 'unauthorized' or 'Too many requests' tells the user nothing
+    // about what to do next.
+    if (e.status === 401) return t('err.unauthorized');
+    if (e.status === 429) return t('err.rateLimited');
+    return e.message;
+  }
   if (e instanceof Error && /fetch|network|abort/i.test(e.name + e.message)) {
     return t('err.network');
   }

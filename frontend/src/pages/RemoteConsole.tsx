@@ -45,13 +45,18 @@ function DesktopFrame({ url, frameRef, loadingLabel, retryLabel,
   const retries = useRef(0);
   const { t } = useI18n();
 
-  const frameIsUnauthorized = () => {
+  // null = can't inspect (cross-origin) → assume fine; '' = the
+  // document committed but its text isn't laid out yet — an error
+  // JSON can hit this window, so an empty body is "undecided",
+  // not "loaded".
+  const frameText = (): string | null => {
     try {
-      const text =
-        frameRef.current?.contentDocument?.body?.innerText || '';
-      return text.includes('"unauthorized"');
+      const doc = frameRef.current?.contentDocument;
+      if (!doc) return null;
+      return doc.body?.innerText ||
+        doc.documentElement?.textContent || '';
     } catch {
-      return false; // cross-origin embed — nothing to inspect
+      return null;
     }
   };
 
@@ -61,8 +66,27 @@ function DesktopFrame({ url, frameRef, loadingLabel, retryLabel,
     } catch { /* ignore */ }
   };
 
+  const emptyChecks = useRef(0);
   const onFrameLoad = () => {
-    if (frameIsUnauthorized()) {
+    const text = frameText();
+    if (text === null) {
+      retries.current = 0;
+      setAuthFail(false);
+      setLoaded(true); // cross-origin embed — nothing to inspect
+      return;
+    }
+    if (!text) {
+      // The document loaded but shows no text yet — recheck a couple
+      // of times before lifting the overlay, otherwise an error JSON
+      // briefly visible at commit time would stay on screen.
+      if (emptyChecks.current < 3) {
+        emptyChecks.current += 1;
+        window.setTimeout(onFrameLoad, 300);
+        return;
+      }
+    }
+    emptyChecks.current = 0;
+    if (text.includes('"unauthorized"')) {
       if (retries.current === 0) onUnauthorized?.();
       if (retries.current < 4) {
         retries.current += 1;
@@ -79,6 +103,7 @@ function DesktopFrame({ url, frameRef, loadingLabel, retryLabel,
 
   const manualRetry = () => {
     retries.current = 0;
+    emptyChecks.current = 0;
     setAuthFail(false);
     setLoaded(false);
     reloadFrame();
@@ -184,10 +209,14 @@ export default function RemoteConsole({ guest = false }: {
     onSuccess: (blob) => {
       setError('');
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(blob);
+      a.href = url;
       a.download = 'screenshot.png';
       a.click();
-      URL.revokeObjectURL(a.href);
+      // Revoking synchronously races the download handoff — Chrome
+      // reports "El sitio no estaba disponible". Give the browser a
+      // window to claim the blob before releasing it.
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     },
   });
 

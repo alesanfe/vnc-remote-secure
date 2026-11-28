@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { api, ApiError, type DoctorResult, type Me } from '../api';
+import { api, ApiError, errText, type DoctorResult, type Me } from '../api';
 import StepUpDialog from '../components/StepUpDialog';
 import { LoadState } from '../components/bits';
 import { statusLabel, useI18n } from '../i18n';
@@ -95,7 +95,7 @@ export default function Doctor() {
         return;
       }
       setMaintErr(
-        e instanceof ApiError ? e.message : t('common.error'));
+        errText(e, t, 'common.error'));
     },
   });
 

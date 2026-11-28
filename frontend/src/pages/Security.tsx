@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, type Posture, type SecurityOverview }
+import { api, ApiError, errText, type Posture, type SecurityOverview }
   from '../api';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { copyText, LoadState } from '../components/bits';
@@ -70,7 +70,7 @@ function SecretsPanel() {
     onSuccess: (d) =>
       setRedacted((r) => ({ ...r, [d.name]: d.redacted })),
     onError: (e) =>
-      setFlash(e instanceof ApiError ? e.message : t('common.error')),
+      setFlash(errText(e, t, 'common.error')),
   });
 
   const secrets = useQuery({

@@ -17,6 +17,8 @@ export const es = {
   'common.search': 'Buscar…',
   'err.generic': 'Algo falló. Inténtalo de nuevo.',
   'err.network': 'Sin conexión con el servicio — comprueba la red.',
+  'err.unauthorized': 'Sesión caducada — recarga la página para volver a entrar.',
+  'err.rateLimited': 'Demasiadas solicitudes — espera un momento y reintenta.',
 
   'nav.summary': 'Resumen',
   'nav.sessions': 'Enlaces de acceso',

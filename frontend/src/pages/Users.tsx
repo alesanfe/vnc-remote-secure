@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import {
   api,
   ApiError,
+  errText,
   type OperatorDetail,
   type OperatorEditResult,
   type OperatorUser,
@@ -496,7 +497,7 @@ export function OperatorDetailPanel({ username }: { username: string }) {
           void withStepUp(fn).then(invalidateKeys));
         return;
       }
-      setRegErr(e instanceof ApiError ? e.message : t('common.error'));
+      setRegErr(errText(e, t, 'common.error'));
     }
   };
 

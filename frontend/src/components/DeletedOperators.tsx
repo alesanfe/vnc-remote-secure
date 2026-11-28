@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, ApiError } from '../api';
+import { api, ApiError, errText } from '../api';
 import ConfirmDialog from './ConfirmDialog';
 import { LoadState } from './bits';
 import { useI18n } from '../i18n';
@@ -47,7 +47,7 @@ export default function DeletedOperatorsSection({
         return;
       }
       setError(
-        e instanceof ApiError ? e.message : t('deletedOps.restoreFailed'));
+        errText(e, t, 'deletedOps.restoreFailed'));
     },
   });
 

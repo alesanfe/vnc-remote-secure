@@ -15,6 +15,7 @@ import {
 import {
   api,
   ApiError,
+  errText,
   type EphemeralSessionInfo,
   type SessionCreateRequest,
 } from '../api';
@@ -306,7 +307,7 @@ export default function Sessions() {
     onError: (e) => {
       setCreated(null);
       setCreateError(
-        e instanceof ApiError ? e.message : t('sessions.createError'));
+        errText(e, t, 'sessions.createError'));
     },
   });
 
@@ -319,7 +320,7 @@ export default function Sessions() {
     },
     onError: (e) =>
       setMutError(
-        e instanceof ApiError ? e.message : t('sessions.revokeError')),
+        errText(e, t, 'sessions.revokeError')),
     onSettled: () => {
       setRevokeTarget(null);
     },
@@ -400,7 +401,7 @@ export default function Sessions() {
         return;
       }
       setMutError(
-        e instanceof ApiError ? e.message : t('sessions.revokeAllError'));
+        errText(e, t, 'sessions.revokeAllError'));
     },
     onSettled: () => setConfirmRevokeAll(false),
   });

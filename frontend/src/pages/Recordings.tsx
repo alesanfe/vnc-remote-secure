@@ -1,6 +1,6 @@
 ﻿import { Fragment, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError, type RecordingMeta } from '../api';
+import { api, errText, type RecordingMeta } from '../api';
 import { Bookmark, Camera, CircleStop, Disc, Pause, Play }
   from 'lucide-react';
 import { toast } from 'sonner';
@@ -262,26 +262,29 @@ export default function Recordings() {
     mutationFn: () => api.recordingStart(),
     onSuccess: () => { toast.success(t('rec.started')); setError(''); invalidate(); },
     onError: (e) => setError(
-      e instanceof ApiError ? e.message : t('rec.startError')),
+      errText(e, t, 'rec.startError')),
   });
   const stop = useMutation({
     mutationFn: (id: string) => api.recordingStop(id),
     onSuccess: () => { toast.success(t('rec.stopped')); setError(''); invalidate(); },
     onError: (e) => setError(
-      e instanceof ApiError ? e.message : t('rec.stopError')),
+      errText(e, t, 'rec.stopError')),
   });
   const screenshot = useMutation({
     mutationFn: () => api.desktopScreenshot(),
     onSuccess: (blob) => {
       setError('');
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(blob);
+      a.href = url;
       a.download = 'screenshot.png';
       a.click();
-      URL.revokeObjectURL(a.href);
+      // Deferred revoke — releasing the URL synchronously races the
+      // download handoff and the browser reports the site unavailable.
+      window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     },
     onError: (e) => setError(
-      e instanceof ApiError ? e.message : t('rec.shotError')),
+      errText(e, t, 'rec.shotError')),
   });
   const del = useMutation({
     mutationFn: (id: string) => api.recordingDelete(id),
@@ -297,7 +300,7 @@ export default function Recordings() {
             e, t('rec.stepup.delete'),
             () => del.mutate(id),
             { opId: 'recording.delete', resource: id })) return;
-      setError(e instanceof ApiError ? e.message : t('rec.deleteError'));
+      setError(errText(e, t, 'rec.deleteError'));
       setConfirmDelete(null);
     },
   });

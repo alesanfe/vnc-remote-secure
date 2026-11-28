@@ -4,7 +4,7 @@ import {
   Check, Clock, File as FileIcon, Folder, Loader2, Pencil,
   Trash2, X,
 } from 'lucide-react';
-import { api, ApiError } from '../api';
+import { api, errText } from '../api';
 import { useI18n } from '../i18n';
 import { LoadState, RelativeTime } from '../components/bits';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -106,8 +106,7 @@ export default function FilesPage() {
           patch(id, {
             status: 'error',
             error: ctrl.signal.aborted ? t('files.st.cancelled')
-                 : e instanceof ApiError ? e.message
-                                       : t('files.uploadError'),
+                 : errText(e, t, 'files.uploadError'),
           });
         } finally {
           controllers.current.delete(id);
@@ -131,7 +130,7 @@ export default function FilesPage() {
       void qc.invalidateQueries({ queryKey: ['files'] });
     },
     onError: (e) =>
-      setError(e instanceof ApiError ? e.message : t('files.mkdirError')),
+      setError(errText(e, t, 'files.mkdirError')),
   });
 
   const rename = useMutation({
@@ -143,7 +142,7 @@ export default function FilesPage() {
       void qc.invalidateQueries({ queryKey: ['files'] });
     },
     onError: (e) =>
-      setError(e instanceof ApiError ? e.message : t('files.renameError')),
+      setError(errText(e, t, 'files.renameError')),
   });
   const del = useMutation({
     mutationFn: (p: string) => api.filesDelete(p),
@@ -153,7 +152,7 @@ export default function FilesPage() {
       void qc.invalidateQueries({ queryKey: ['files'] });
     },
     onError: (e) =>
-      setError(e instanceof ApiError ? e.message : t('files.deleteError')),
+      setError(errText(e, t, 'files.deleteError')),
   });
 
   const submitRename = () => {

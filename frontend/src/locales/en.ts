@@ -17,6 +17,8 @@ export const en: Messages = {
   'common.detail': 'Detail',
   'err.generic': 'Something failed. Please try again.',
   'err.network': 'Cannot reach the service — check the network.',
+  'err.unauthorized': 'Session expired — reload the page to sign back in.',
+  'err.rateLimited': 'Too many requests — wait a moment and try again.',
 
   'nav.summary': 'Summary',
   'nav.sessions': 'Access links',
