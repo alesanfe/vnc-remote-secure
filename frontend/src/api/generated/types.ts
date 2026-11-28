@@ -781,7 +781,7 @@ export interface paths {
         put?: never;
         /**
          * Delete a file, symlink or directory (recursive)
-         * @description Guests need the file_transfer permission. Deleting the share root itself is refused.
+         * @description Operator-only: guests hold file_transfer (upload, download, mkdir, rename) but destruction requires an operator session — they get a JSON 403 rather than a Basic-auth challenge. Deleting the share root itself is refused.
          */
         post: {
             parameters: {
@@ -984,7 +984,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke the operator session (vnc_op + vnc_csrf expire) */
+        /** Revoke the operator session — vnc_op + vnc_csrf + vnc_session expire, and vnc_ephemeral too (a browser holding both identities leaves clean). The guest's share GRANT itself is not revoked. */
         post: {
             parameters: {
                 query?: never;

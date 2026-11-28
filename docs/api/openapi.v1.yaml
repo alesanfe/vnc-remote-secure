@@ -1663,8 +1663,10 @@ paths:
     post:
       summary: Delete a file, symlink or directory (recursive)
       description: >
-        Guests need the file_transfer permission. Deleting the share
-        root itself is refused.
+        Operator-only: guests hold file_transfer (upload, download,
+        mkdir, rename) but destruction requires an operator session —
+        they get a JSON 403 rather than a Basic-auth challenge.
+        Deleting the share root itself is refused.
       x-required-permission: session
       x-csrf-required: true
       x-rate-limit-scope: files.write

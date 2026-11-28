@@ -39,6 +39,24 @@ def _files_allowed(handler) -> bool:
     return True
 
 
+def _files_delete_allowed(handler) -> bool:
+    """Delete is operator-only.
+
+    ``file_transfer`` grants transfer — upload, download, mkdir,
+    rename — but destruction stays with the operator: one guest must
+    not be able to wipe what the operator or other guests put in the
+    share. Stays a 'session'-perm route so a guest gets a JSON 403
+    instead of an operator Basic-auth challenge.
+    """
+    if getattr(handler, "_api_operator", None) is not None:
+        return True
+    if _ephemeral_session(handler) is None:
+        _err(handler, "Not found", 404)
+        return False
+    _err(handler, "Deleting requires an operator session", 403)
+    return False
+
+
 def _get_files(handler, query):
     """GET /files?path= — list one directory inside the share root."""
     if not _files_allowed(handler):
@@ -169,8 +187,13 @@ def _post_files_rename(handler, query):
 
 
 def _post_files_delete(handler, query):
-    """POST /files/delete — {path} removes a file or directory."""
-    if not _files_allowed(handler):
+    """POST /files/delete — {path} removes a file or directory.
+
+    Operator-only: guests hold file_transfer (transfer in and out)
+    but destruction requires an operator session — see
+    _files_delete_allowed.
+    """
+    if not _files_delete_allowed(handler):
         return
     body, error = _read_json_body(handler)
     if error:

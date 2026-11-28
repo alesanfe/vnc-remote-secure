@@ -77,6 +77,9 @@ export default function FilesPage() {
   // file_transfer — a guest without it would just hit the 403 gate.
   const canWrite = !sctx.data?.ephemeral ||
     (sctx.data?.permissions ?? []).includes('file_transfer');
+  // Delete stays operator-only — file_transfer grants transfer, not
+  // destruction; the endpoint 403s guests who try anyway.
+  const canDelete = !sctx.data?.ephemeral;
   const forbidden =
     list.error instanceof ApiError && list.error.status === 403;
 
@@ -389,30 +392,34 @@ export default function FilesPage() {
                         {t('files.download')}
                       </a>
                     )}
-                    <button
-                      type="button"
-                      className="ghost"
-                      aria-label={t('files.rename')}
-                      title={t('files.rename')}
-                      disabled={renaming === e.path}
-                      onClick={() => {
-                        setRenaming(e.path);
-                        setRenameValue(e.name);
-                      }}
-                    >
-                      <Pencil size={13} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="ghost"
-                      aria-label={t('files.delete')}
-                      title={t('files.delete')}
-                      onClick={() => setConfirmDelete({
-                        path: e.path, name: e.name, isDir: e.is_dir,
-                      })}
-                    >
-                      <Trash2 size={13} aria-hidden="true" />
-                    </button>
+                    {canWrite && (
+                      <button
+                        type="button"
+                        className="ghost"
+                        aria-label={t('files.rename')}
+                        title={t('files.rename')}
+                        disabled={renaming === e.path}
+                        onClick={() => {
+                          setRenaming(e.path);
+                          setRenameValue(e.name);
+                        }}
+                      >
+                        <Pencil size={13} aria-hidden="true" />
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        className="ghost"
+                        aria-label={t('files.delete')}
+                        title={t('files.delete')}
+                        onClick={() => setConfirmDelete({
+                          path: e.path, name: e.name, isDir: e.is_dir,
+                        })}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                      </button>
+                    )}
                   </span>
                 </td>
               </tr>
