@@ -37,7 +37,7 @@ export function DensitySwitch() {
   return (
     <button
       type="button"
-      className="logout-btn"
+      className="pref-btn"
       onClick={() =>
         setDensity((d) => (d === 'normal' ? 'compact' : 'normal'))}
       // WCAG 2.5.3 Label in Name: the accessible name must contain
@@ -66,7 +66,7 @@ export default function ThemeSwitch() {
   return (
     <button
       type="button"
-      className="logout-btn"
+      className="pref-btn"
       onClick={() => setTheme(next)}
       // WCAG 2.5.3 Label in Name — see DensitySwitch above.
       aria-label={`${t(`theme.${theme}`)} — ${t('theme.switch')}`}

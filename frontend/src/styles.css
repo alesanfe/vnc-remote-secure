@@ -237,7 +237,34 @@ a { color: var(--accent-text); }
   border-radius: 6px;
   cursor: pointer;
 }
-.logout-btn:hover { color: var(--fail); border-color: var(--fail); }
+/* The generic button:hover (accent fill) is declared later and would
+   paint this hover blue — declare an explicit background here so the
+   hover reads as a subtle tint, not an accent button with red text. */
+.logout-btn:hover {
+  background: var(--surface-2);
+  color: var(--fail);
+  border-color: var(--fail);
+}
+/* Preference toggles (theme/density) share the sidebar footprint but
+   not the destructive semantics — neutral hover instead of red. */
+.pref-btn {
+  display: block;
+  width: calc(100% - 2.5rem);
+  margin: 0.25rem 1.25rem 0;
+  padding: 0.5rem;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.pref-btn:hover {
+  background: var(--surface-2);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
 .main { flex: 1; padding: 1.5rem 2rem; min-width: 0;
   /* Content pages read better on a capped measure — forms and tables
      stretched across a wide monitor separate labels from values. The
@@ -630,7 +657,15 @@ kbd {
 :root[data-density='compact'] table.data td { padding: 0.35rem 0.6rem; }
 :root[data-density='compact'] .card { padding: 0.6rem 0.9rem; }
 :root[data-density='compact'] .main { padding: 1rem 1.25rem; }
-:root[data-density='compact'] .toolbar { margin-bottom: 0.6rem; }
+:root[data-density='compact'] .toolbar { margin-bottom: 0.6rem; gap: 0.5rem; }
+:root[data-density='compact'] .section { margin-top: 1.25rem; }
+:root[data-density='compact'] .row { margin: 0.35rem 0; gap: 0.45rem; }
+:root[data-density='compact'] .row input,
+:root[data-density='compact'] .row select { padding: 0.35rem; }
+:root[data-density='compact'] .page-title { margin-bottom: 0.4rem; }
+:root[data-density='compact'] .error-box,
+:root[data-density='compact'] .notice,
+:root[data-density='compact'] .info-box { padding: 0.5rem 0.75rem; }
 .page-title { margin-top: 0; }
 
 /* Cards & tables */
