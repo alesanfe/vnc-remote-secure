@@ -7,6 +7,10 @@
 # "toda la Pi / docker / nginx caidos" que ningun watchdog local puede
 # ver (paso real el 2026-11-28: stack docker muerto ~10h sin alertas).
 #
+# Ademas reporta cada ciclo a SentinelHub (/ping/github-watchdog): si
+# Actions deja de correr, SentinelHub abre incidente por heartbeat
+# missing — el watchdog externo tambien queda monitorizado.
+#
 # Los dominios ya son publicos (aparecen en docs/reports/). Repo publico
 # → minutos de Actions gratis.
 # ============================================================================
@@ -25,6 +29,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check public endpoints
+        id: probe
         run: |
           set -u
           fail=0
@@ -38,6 +43,26 @@ jobs:
           done
           if [ "$fail" -ne 0 ]; then
             echo "::error::Uno o mas endpoints publicos no responden — la Pi o el stack docker pueden estar caidos."
+            echo "result=fail" >> "$GITHUB_OUTPUT"
+          else
+            echo "Todos los endpoints responden OK."
+            echo "result=ok" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report heartbeat to SentinelHub
+        run: |
+          set -u
+          path="ping/github-watchdog"
+          if [ "${{ steps.probe.outputs.result }}" != "ok" ]; then
+            path="ping/github-watchdog/fail"
+          fi
+          # || true: si SentinelHub esta caido el probe ya marca fail
+          # y el veredicto final falla el run igualmente.
+          curl -sf --max-time 15 -o /dev/null \
+            "https://sentinel.alesanfe.duckdns.org/$path" || true
+
+      - name: Verdict
+        run: |
+          if [ "${{ steps.probe.outputs.result }}" != "ok" ]; then
             exit 1
           fi
-          echo "Todos los endpoints responden OK."

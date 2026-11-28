@@ -25,6 +25,14 @@
   --job: #8b5cf6;
   --job-text: #b79cff;
   --radius: 10px;
+  /* Spacing scale — proximity expresses relation: icon↔text, field
+     internals, fields in a group, form groups, section breaks. */
+  --space-1: 0.25rem;  /* 4px  icon ↔ text */
+  --space-2: 0.5rem;   /* 8px  tightly related items */
+  --space-3: 0.75rem;  /* 12px fields of one group */
+  --space-4: 1rem;     /* 16px field gaps */
+  --space-6: 1.5rem;   /* 24px form groups */
+  --space-8: 2rem;     /* 32px section breaks */
   /* Aliases referenced by wizard-steps, dl.kv and job-progress —
      they were undeclared and silently fell back to inherited color. */
   --muted: var(--text-dim);
@@ -670,7 +678,7 @@ table.data .sel-cell { width: 2rem; text-align: center; }
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--space-1);
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
   font-size: 0.75rem;
@@ -1027,7 +1035,7 @@ li.current .step-num { background: var(--accent); border-color: var(--accent); c
 .step-link:hover { color: var(--accent-text); }
 .wizard-progress { margin: 0 0 1rem; font-size: .8rem; }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 2px; background: var(--surface-2);
-  border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
+  border: 1px solid var(--border); border-radius: 8px; padding: var(--space-1); }
 .seg button { border: none; background: transparent; color: var(--text-dim);
   padding: .35rem .7rem; border-radius: 6px; font: inherit; font-size: .85rem; cursor: pointer; }
 .seg button:hover { color: var(--text); }
