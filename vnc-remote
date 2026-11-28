@@ -44,6 +44,12 @@ IFS=$'\n\t'
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PYTHONPATH="$PROJECT_DIR/src${PYTHONPATH:+:$PYTHONPATH}"
 
+# Pin the runtime state dir: without this, get_run_dir() resolves to
+# $XDG_RUNTIME_DIR in login shells but /tmp in cron/systemd contexts,
+# so `status`/`stop` would read different pidfiles than `start` wrote
+# and report running services as dead.
+export VRS_RUN_DIR="${VRS_RUN_DIR:-/tmp/vnc-remote-secure}"
+
 # Resolve a Python interpreter. Prefer python3, fall back to python.
 if command -v python3 >/dev/null 2>&1; then
     PY=python3
