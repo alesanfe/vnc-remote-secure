@@ -221,6 +221,20 @@ class TestModuleHelpers:
         monkeypatch.setattr(certs, "create_ssl_context", lambda *a: None)
         assert term._portal_terminal_url("") == "http://127.0.0.1:8000/terminal"
 
+    def test_portal_terminal_url_public_base_behind_nginx(self, monkeypatch):
+        # PUBLIC_BASE_URL set → same public origin, no :landing_port
+        # (that port is loopback-only behind the proxy → ERR_CONNECTION_REFUSED).
+        monkeypatch.setenv("PUBLIC_BASE_URL", "https://vnc.example.com")
+        monkeypatch.delenv("NGINX_ENABLED", raising=False)
+        assert term._portal_terminal_url("internal:5000") == "https://vnc.example.com/terminal"
+
+    def test_portal_terminal_url_nginx_duck_domain(self, monkeypatch):
+        # NGINX_ENABLED without PUBLIC_BASE_URL → https://<duck_domain>/terminal
+        monkeypatch.delenv("PUBLIC_BASE_URL", raising=False)
+        monkeypatch.setenv("NGINX_ENABLED", "true")
+        monkeypatch.setenv("DUCK_DOMAIN", "example.duckdns.org")
+        assert term._portal_terminal_url("internal:5000") == "https://example.duckdns.org/terminal"
+
     def test_root_security_headers_csp_default(self, monkeypatch):
         monkeypatch.delenv("CSP_POLICY", raising=False)
         headers = term._root_security_headers(tls_enabled=True)
