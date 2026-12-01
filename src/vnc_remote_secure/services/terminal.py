@@ -176,8 +176,20 @@ else:
 
 
 def _portal_terminal_url(host_header: str) -> str:
-    """Landing-portal URL of the React terminal page."""
+    """Landing-portal URL of the React terminal page.
+
+    Deployments fronted by nginx (PUBLIC_BASE_URL / NGINX_ENABLED)
+    serve the portal on the same public origin — appending
+    ``:{landing_port}`` produced ``https://host:8000/terminal``, a
+    port that is loopback-only behind the proxy (ERR_CONNECTION_REFUSED).
+    Direct port-only access keeps the legacy ``host:landing_port`` form.
+    """
     cfg = _config()
+    from vnc_remote_secure.core.config import env_flag
+    from vnc_remote_secure.core.share_url import share_base_url
+
+    if os.environ.get("PUBLIC_BASE_URL", "").strip() or env_flag("NGINX_ENABLED", "false"):
+        return f"{share_base_url()}/terminal"
     from vnc_remote_secure.security.certificates import create_ssl_context
 
     proto = "https" if create_ssl_context(cfg.get("ssl_cert"), cfg.get("ssl_key")) else "http"
