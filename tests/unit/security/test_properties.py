@@ -141,8 +141,9 @@ def _fresh_sua():
 def test_grant_binding_never_crosses_operation_or_resource(
     operation, wrong_op, resource, wrong_resource
 ):
-    import vnc_remote_secure.security.step_up_auth as sua
     from unittest import mock
+
+    import vnc_remote_secure.security.step_up_auth as sua
 
     with mock.patch.object(sua, "_grant_backend", lambda: None):
         # No backend -> consume fails closed for ANY input.
