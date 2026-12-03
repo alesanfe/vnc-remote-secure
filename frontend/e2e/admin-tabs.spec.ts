@@ -106,6 +106,13 @@ test.describe('admin tabs — functional verification', () => {
   });
 
   test('every tab API responds 200', async () => {
+    // 33 sequential probes, several of which spawn subprocesses
+    // (doctor, system-users, lifecycle...). Process creation on
+    // Windows is 10-50x pricier than Linux (no fork + Defender
+    // scans every new process): the sweep takes ~40 s there vs
+    // ~1.5 s on Linux. The timeout is a platform constant, not a
+    // regression gate — Linux keeps the strict 30 s default.
+    if (process.platform === 'win32') test.setTimeout(90_000);
     const op = (await operatorSession()) as unknown as OpSession;
     // [tab, path] — paths deduplicated across tabs.
     const probes: [string, string][] = [
