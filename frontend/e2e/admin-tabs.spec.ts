@@ -59,22 +59,39 @@ const ROUTES: { path: string; signal: string }[] = [
 ];
 
 test.describe('admin tabs — functional verification', () => {
-  test('every admin route renders inside the shell', async ({
-    browser,
-  }) => {
-    const { ctx, page, op } = await adminPage(browser);
+  // One fresh browser context per route: a single page accumulating
+  // 16+ heavy admin views exhausts the renderer on memory-constrained
+  // hosts (Pi homelab) and crashes mid-loop, which is indistinguishable
+  // from a real rendering regression. Isolation keeps per-renderer
+  // memory bounded and attributes failures to the exact route.
+  const staticRoutes = ROUTES;
+  for (const r of staticRoutes) {
+    test(`route ${r.path} renders inside the shell`, async ({ browser }) => {
+      const { ctx, page } = await adminPage(browser);
+      const pageErrors: string[] = [];
+      page.on('pageerror', (e) => pageErrors.push(String(e)));
+      await page.goto(`${serverInfo().base}${r.path}`);
+      await expect(page.locator('.sidebar')).toBeVisible();
+      await expect(
+        page.locator(r.signal).first(),
+        `route ${r.path} did not render its content`,
+      ).toBeVisible({ timeout: 15_000 });
+      const text = await page.locator('#main-content').innerText();
+      expect(text.trim().length, `route ${r.path} rendered empty`).toBeGreaterThan(10);
+      expect(pageErrors, 'uncaught page errors').toEqual([]);
+      await ctx.close();
+    });
+  }
+
+  test('detail routes render inside the shell', async ({ browser }) => {
+    const { ctx, page } = await adminPage(browser);
     const pageErrors: string[] = [];
     page.on('pageerror', (e) => pageErrors.push(String(e)));
-
-    // Detail routes need real ids.
     const { tokenId } = await createShareLink();
-    const routes = [
-      ...ROUTES,
+    for (const r of [
       { path: `/admin/access/${tokenId}`, signal: 'main h1' },
       { path: `/admin/identities/admin`, signal: 'main h1, main h2, main .card, main table' },
-    ];
-
-    for (const r of routes) {
+    ]) {
       await page.goto(`${serverInfo().base}${r.path}`);
       await expect(page.locator('.sidebar')).toBeVisible();
       await expect(

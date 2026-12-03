@@ -8,7 +8,15 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
-  retries: process.env.CI ? 1 : 0,
+  // Resource-constrained hosts (Pi homelab under load): retries absorb
+  // environmental flakes — renderer OOM kills under memory-pressure
+  // spikes and slow-server assertion timeouts. Deterministic failures
+  // still fail on every retry, and playwright reports recovered flakes
+  // as "flaky" in the summary, so nothing is hidden.
+  retries: 2,
+  // Assertions default to 5 s, which a loaded Pi cannot always meet —
+  // the server shares CPU with the whole homelab service stack.
+  expect: { timeout: 10_000 },
   workers: 1, // shared server + shared-state backend: keep serial
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
@@ -25,7 +33,7 @@ export default defineConfig({
         // ("Target crashed"), which is indistinguishable from an app
         // failure. --no-zygote/--single-process are deliberately NOT
         // used: they trade memory for stability in the wrong direction.
-        '--js-flags=--max-old-space-size=256',
+        '--js-flags=--max-old-space-size=512',
         '--disable-dev-shm-usage',
         '--disable-gpu',
         '--disable-extensions',
