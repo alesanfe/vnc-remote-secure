@@ -367,6 +367,18 @@ OPERATIONS: dict[str, OperationSpec] = {
             api_route="PATCH /sessions/{token_id}",
             reversible="yes",
         ),
+        # Guest self-service — ends the caller's own ephemeral session.
+        # No CLI counterpart and no step-up: the guest already holds the
+        # session credential being revoked.
+        _op(
+            "session.logout",
+            "Cerrar sesión de invitado",
+            "low",
+            "session",
+            supports_cli=False,
+            audit_event="guest_session_end",
+            api_route="POST /session/logout",
+        ),
         # --- Operators ------------------------------------------------------
         _op(
             "operator.create",

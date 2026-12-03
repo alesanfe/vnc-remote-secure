@@ -37,6 +37,7 @@ deliberate `cli-only`/`api-only` cell).
 | `session.revoke` | moderate | `session revoke` | `POST /sessions/revoke` | sí | `admin_sessions` | session | sync | `portal_session_revoke` | no |
 | `session.revoke_all` | high | `session revoke --all` | `POST /sessions/revoke-all` | sí | `admin_sessions` | stepup | sync | `portal_session_revoke_all` | no |
 | `session.update` | low | `session label` | `PATCH /sessions/{token_id}` | sí | `admin_sessions` | session | sync | `session_label` | yes |
+| `session.logout` | low | — | `POST /session/logout` | sí | `session` | session | sync | `guest_session_end` | no |
 | `operator.create` | high | `operator add` | `POST /operators` | sí | `admin_users` | stepup | sync | `operator_created` | no |
 | `operator.update` | moderate | `operator passwd|role|disable|enable` | `PATCH /operators/{username}` | sí | `admin_users` | session | sync | `operator_updated` | no |
 | `operator.delete` | high | `operator remove` | `DELETE /operators/{username}` | sí | `admin_users` | stepup | sync | `operator_deleted` | partially |

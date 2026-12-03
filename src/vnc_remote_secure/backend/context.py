@@ -614,7 +614,16 @@ class PortalContext:
 
             new_value = refresh_session_cookie(raw)
             if not new_value:
-                return None
+                # Cookie present but dead (idle/max lifetime, restart,
+                # epoch bump). The portal's operator auth (vnc_op or
+                # injected Basic) never depends on vnc_session, so an
+                # authenticated operator still deserves a fresh service
+                # cookie — otherwise auto-login-via-Basic deployments
+                # wedge permanently on "Invalid or expired session".
+                # _service_cookie_rescue returns None when there is no
+                # authenticated operator, so unauthenticated requests
+                # still get nothing.
+                return self._service_cookie_rescue()
             # Same TLS detection as _handle_session_exchange: behind a
             # trusted proxy the backend socket is plain HTTP, so
             # X-Forwarded-Proto decides whether the refreshed cookie

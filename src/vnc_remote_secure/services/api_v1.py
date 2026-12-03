@@ -381,6 +381,8 @@ _ROUTES = {
         "default",
         "guest_session_end",
         "SessionLogoutResponse",
+        False,
+        "session.logout",
     ),
     # Local gamepad kill-switch (operator-only — the flag cuts remote
     # input injection even while a share session holds it).

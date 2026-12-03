@@ -2544,6 +2544,7 @@ paths:
         multi-use link survives one guest leaving; revocation stays
         an operator action). Idempotent: always 200 + Max-Age=0.
       x-required-permission: session
+      x-operation-id: session.logout
       x-csrf-required: true
       x-rate-limit-scope: default
       x-response-schema: SessionLogoutResponse
