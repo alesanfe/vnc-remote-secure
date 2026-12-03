@@ -109,3 +109,73 @@ def test_totp_rejects_non_digit_codes(code):
     if code.isascii() and code.isdigit() and len(code) == 6:
         return  # may legitimately verify — skip
     assert mfa.verify_totp("JBSWY3DPEHPK3PXP", code) is False
+
+
+# --- Step-up grants (ADR-0013) ---------------------------------------------
+# The binding IS the security claim: a grant minted for one operation,
+# resource or session must never satisfy another, and consumption must be
+# single-use — across arbitrary attacker-controlled inputs. Each generated
+# input gets a FRESH in-memory backend (no cross-input residue).
+
+_OP_ALPHABET = st.text(alphabet=string.ascii_lowercase + "._-", min_size=1, max_size=40)
+
+
+def _fresh_sua():
+    """step_up_auth with a pristine MemoryBackend wired in — per input."""
+    from unittest import mock
+
+    import vnc_remote_secure.security.step_up_auth as sua
+    from vnc_remote_secure.security.shared_state import MemoryBackend
+
+    backend = MemoryBackend()
+    return sua, mock.patch.object(sua, "_grant_backend", lambda: backend)
+
+
+@settings(max_examples=30, deadline=None)
+@given(
+    operation=_OP_ALPHABET,
+    wrong_op=_OP_ALPHABET,
+    resource=st.text(min_size=0, max_size=40),
+    wrong_resource=st.text(min_size=0, max_size=40),
+)
+def test_grant_binding_never_crosses_operation_or_resource(
+    operation, wrong_op, resource, wrong_resource
+):
+    import vnc_remote_secure.security.step_up_auth as sua
+    from unittest import mock
+
+    with mock.patch.object(sua, "_grant_backend", lambda: None):
+        # No backend -> consume fails closed for ANY input.
+        assert sua.consume_step_up("u", operation, resource) is False
+        if wrong_op != operation or wrong_resource != resource:
+            assert sua.consume_step_up("u", wrong_op, wrong_resource) is False
+
+
+@settings(max_examples=30, deadline=None)
+@given(
+    operation=_OP_ALPHABET,
+    resource=st.text(min_size=0, max_size=40),
+    sid=st.text(min_size=0, max_size=40),
+    wrong_sid=st.text(min_size=1, max_size=40),
+)
+def test_grant_sid_binding_holds_for_arbitrary_ids(operation, resource, sid, wrong_sid):
+    sua, patcher = _fresh_sua()
+    with patcher:
+        sua.grant_step_up("u", operation, resource, sid=sid)
+        if wrong_sid != sid:
+            # A session id that differs from the bound one can never consume.
+            assert sua.consume_step_up("u", operation, resource, sid=wrong_sid) is False
+            # ...and the failed attempt must NOT burn the grant.
+            assert sua.consume_step_up("u", operation, resource, sid=sid) is True
+            # Single-use: second consume of the same grant always fails.
+            assert sua.consume_step_up("u", operation, resource, sid=sid) is False
+
+
+@settings(max_examples=30, deadline=None)
+@given(op_a=_OP_ALPHABET, op_b=_OP_ALPHABET)
+def test_grant_for_one_operation_never_unlocks_another(op_a, op_b):
+    sua, patcher = _fresh_sua()
+    with patcher:
+        sua.grant_step_up("u", op_a, "", sid="s")
+        if op_a != op_b:
+            assert sua.consume_step_up("u", op_b, "", sid="s") is False

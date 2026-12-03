@@ -223,9 +223,13 @@ def grant_step_up(username: str, operation: str, resource: str = "", sid: str = 
     resource-less. ``sid`` binds the grant to the operator session so
     a grant minted in one session cannot satisfy another."""
     nonce = secrets.token_hex(16)
+    # sid is stored verbatim — NEVER coerced to None: a grant minted
+    # while session resolution failed ('') must not silently become
+    # unbound, or it would be consumable from every other session.
+    # consume_step_up compares equality, so '' only matches ''.
     payload = {
         "nonce": nonce,
-        "sid": sid or None,
+        "sid": sid,
         "issued_at": time.time(),
     }
     be = _grant_backend()
@@ -272,8 +276,8 @@ def consume_step_up(username: str, operation: str, resource: str = "", sid: str 
         if raw is None:
             return _deny("no_grant")
         payload = json.loads(raw)
-        grant_sid = payload.get("sid")
-        if grant_sid is not None and grant_sid != sid:
+        grant_sid = payload.get("sid", "")
+        if grant_sid != sid:
             # Bound to a different operator session — deny. A caller
             # presenting NO sid must not satisfy a bound grant either:
             # requiring equality keeps the binding meaningful when a
