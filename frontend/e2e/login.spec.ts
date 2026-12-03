@@ -22,13 +22,20 @@ test('wrong password shows an error, right password enters', async ({
   await page.goto(`${base}/admin/`);
 
   await page.getByLabel('Usuario').fill(ADMIN.username);
+  const submit = page.getByRole('button', { name: 'Entrar' });
   await page.getByLabel('Contraseña').fill('wrong-password');
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  // The submit button is disabled while React flushes the input
+  // state — clicking in that window drops the submission silently
+  // (observed flake: no alert ever renders). Wait for the state to
+  // settle before clicking, as a real user would.
+  await expect(submit).toBeEnabled();
+  await submit.click();
   await expect(page.getByRole('alert')).toContainText(
     'Credenciales no válidas');
 
   await page.getByLabel('Contraseña').fill(ADMIN.password);
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(submit).toBeEnabled();
+  await submit.click();
   await expect(
     page.getByRole('link', { name: 'Enlaces de acceso' }),
   ).toBeVisible();
@@ -39,7 +46,9 @@ test('logout returns to the login page', async ({ page }) => {
   await page.goto(`${base}/admin/`);
   await page.getByLabel('Usuario').fill(ADMIN.username);
   await page.getByLabel('Contraseña').fill(ADMIN.password);
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  const enter = page.getByRole('button', { name: 'Entrar' });
+  await expect(enter).toBeEnabled();
+  await enter.click();
   await expect(
     page.getByRole('button', { name: 'Cerrar sesión' }),
   ).toBeVisible();
