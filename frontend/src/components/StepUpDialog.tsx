@@ -33,6 +33,7 @@ export default function StepUpDialog({
 }: Props) {
   const { t } = useI18n();
   const [password, setPassword] = useState('');
+  const [totp, setTotp] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -41,6 +42,7 @@ export default function StepUpDialog({
   useEffect(() => {
     if (open) {
       setPassword('');
+      setTotp('');
       setError('');
     }
   }, [open]);
@@ -52,8 +54,10 @@ export default function StepUpDialog({
       await api.stepUp(
         password,
         operationId ? { operation: operationId,
-                        resource: resource ?? '' } : undefined);
+                        resource: resource ?? '' } : undefined,
+        totp);
       setPassword('');
+      setTotp('');
       onVerified();
     } catch (e) {
       setError(
@@ -97,6 +101,21 @@ export default function StepUpDialog({
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && password) void submit();
+          }}
+        />
+      </div>
+      <div className="row">
+        <label htmlFor="stepup-totp">{t('stepup.totp')}</label>
+        <input
+          id="stepup-totp"
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="000000"
+          value={totp}
+          onChange={(e) => setTotp(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && password) void submit();
           }}

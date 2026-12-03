@@ -1195,6 +1195,58 @@ def test_passkey_register_begin_needs_step_up(pkstore, server):
     assert json.loads(body).get("code") == "STEP_UP_REQUIRED"
 
 
+def _make_session_stale(username):
+    """Erase every auth-time mark so the session looks stale."""
+    from vnc_remote_secure.security.shared_state import get_backend
+    from vnc_remote_secure.security.step_up_auth import get_step_up_manager
+
+    get_step_up_manager()._auth_times.pop(username, None)
+    try:
+        get_backend().delete("step_up_auth_times", username)
+    except Exception:
+        pass
+
+
+def test_catalog_read_does_not_refresh_stepup(pkstore, server):
+    """Ordinary authenticated reads must NOT extend the step-up window —
+    recency measures time since credential verification, not activity."""
+    import vnc_remote_secure.security.operator_users as ou
+
+    ou.add_user("vicky", "S3cure!Passw0rd", "viewer")
+    h = _op_session_for(server, "vicky", "S3cure!Passw0rd")
+    _make_session_stale("vicky")
+    # Catalog reads over the live session…
+    for path in ("/api/v1/status", "/api/v1/me"):
+        status, _, _ = _req(server, path, headers=h)
+        assert status == 200, path
+    # …must leave the session stale: the sensitive route still 403s.
+    status, _, body = _api_post(
+        server, "/api/v1/operators/vicky/passkeys/register/begin", {}, headers=h
+    )
+    assert status == 403
+    assert json.loads(body).get("code") == "STEP_UP_REQUIRED"
+
+
+def test_step_up_cannot_be_extended_by_activity(pkstore, server):
+    """Regression: resolving the vnc_op cookie used to call
+    record_auth_time on EVERY request, so an active session could never
+    go stale and step-up gates were void."""
+    import vnc_remote_secure.security.operator_users as ou
+
+    ou.add_user("vicky", "S3cure!Passw0rd", "viewer")
+    h = _op_session_for(server, "vicky", "S3cure!Passw0rd")
+    _make_session_stale("vicky")
+    # Hammer the API with session-cookie requests — none may refresh.
+    for _ in range(3):
+        status, _, _ = _req(server, "/api/v1/status", headers=h)
+        assert status == 200
+    status, _, body = _api_post(
+        server, "/api/v1/operators/vicky/passkeys/register/begin", {}, headers=h
+    )
+    assert status == 403
+    assert json.loads(body).get("code") == "STEP_UP_REQUIRED"
+
+
 def test_passkey_register_begin_after_step_up(pkstore, server):
     """POST /step-up with the real password grants the window."""
     import vnc_remote_secure.security.operator_users as ou

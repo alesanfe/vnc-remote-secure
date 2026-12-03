@@ -2,6 +2,7 @@
 
 import base64
 import logging
+import os
 import time
 
 from vnc_remote_secure.backend.handlers.common import (
@@ -353,10 +354,17 @@ def _post_step_up(handler, query):
         audit_event("step_up_denied", user=username)
         _err(handler, "Re-authentication failed", 403)
         return
+    factor = _verify_step_up_factor(body)
+    if factor == "failed":
+        audit_event("step_up_denied", user=username, detail="mfa")
+        _err(handler, "Second factor required or invalid", 403)
+        return
     from vnc_remote_secure.security.step_up_auth import record_auth_time
 
     record_auth_time(username)
-    _refresh_auth_policy_context(handler, username)
+    # AAL2 is stamped ONLY when a second factor was actually verified —
+    # a totp field sent while MFA is disabled (or absent) proves nothing.
+    _refresh_auth_policy_context(handler, username, mfa=(factor == "verified"))
     # Operation-bound grant: the wizard sends the catalog operation id
     # (+resource) so the grant is tied to THAT action on THAT target
     # and consumed once — not a blank 5-minute cheque.
@@ -393,11 +401,32 @@ def _verify_step_up_password(username: str, password: str, operator):
     return None
 
 
-def _refresh_auth_policy_context(handler, username: str) -> None:
+def _verify_step_up_factor(body) -> str:
+    """Second-factor gate for AAL2 grants — a bare password re-check is
+    AAL1. When the deployment has a TOTP factor enrolled, the step-up
+    must present a valid code through the same replay-protected
+    verifier used at login (single-use across the drift window).
+
+    Returns ``"verified"`` (factor checked and valid), ``"skipped"``
+    (no factor enrolled — nothing to verify), or ``"failed"``.
+    Callers must only stamp AAL2 on ``"verified"``."""
+    from vnc_remote_secure.security.mfa import is_mfa_enabled, verify_totp
+
+    if not is_mfa_enabled():
+        return "skipped"
+    code = (getattr(body, "totp", None) or "").strip()
+    if not code:
+        return "failed"
+    return "verified" if verify_totp(os.environ.get("TOTP_SECRET", ""), code) else "failed"
+
+
+def _refresh_auth_policy_context(handler, username: str, mfa: bool = False) -> None:
     """Refresh the auth-policy context too — without it the step-up
     clears step_up_auth's clock but evaluate() still reads the
     stale ``authenticated_at`` recorded at login and fails
-    max_auth_age policies."""
+    max_auth_age policies. ``mfa`` stamps the freshly-presented
+    second factor so require_mfa policies see a real AAL2 context
+    instead of only the login-time flag."""
     try:
         from vnc_remote_secure.security.auth_policy import (
             session_id_for_cookie,
@@ -406,7 +435,10 @@ def _refresh_auth_policy_context(handler, username: str) -> None:
 
         sid = session_id_for_cookie(cookie_value(handler.headers.get("Cookie", ""), "vnc_session"))
         if sid:
-            update_auth_context(sid, authenticated_at=int(time.time()))
+            fields = {"authenticated_at": int(time.time())}
+            if mfa:
+                fields["mfa"] = True
+            update_auth_context(sid, **fields)
     except Exception:  # noqa: BLE001 - advisory record
         pass
 

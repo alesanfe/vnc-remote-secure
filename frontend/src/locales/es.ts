@@ -97,6 +97,7 @@ export const es = {
   'stepup.reason': 'Esta operación requiere re-autenticación:',
   'stepup.onResource': 'sobre',
   'stepup.password': 'Contraseña',
+  'stepup.totp': 'Código 2FA (si está activado)',
   'stepup.failed': 'No se pudo verificar la contraseña',
   'stepup.boundNote':
     'La verificación queda vinculada a esta operación y recurso, ' +

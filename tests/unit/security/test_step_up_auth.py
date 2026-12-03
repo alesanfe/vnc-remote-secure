@@ -133,6 +133,27 @@ class TestSensitiveActionsList:
             "webauthn_revoke",
         }
 
+    def test_step_up_expires_after_ttl(self):
+        """Recency is a hard boundary: auth older than max_age must
+        require step-up, auth inside the window must not."""
+        mgr = StepUpAuthManager()
+        now = time.time()
+        mgr.record_auth_time("user", auth_time=now - 301)
+        assert mgr.needs_step_up("user", max_age=300) is True
+        mgr.record_auth_time("user", auth_time=now - 299)
+        assert mgr.needs_step_up("user", max_age=300) is False
+
+    def test_activity_does_not_extend_window(self):
+        """The window measures credential verification time — repeated
+        needs_step_up polls (activity) must not move the deadline."""
+        mgr = StepUpAuthManager()
+        mgr.record_auth_time("user", auth_time=time.time() - 250)
+        for _ in range(5):
+            assert mgr.needs_step_up("user", max_age=300) is False
+        # Simulate the passage of time past the TTL.
+        mgr.record_auth_time("user", auth_time=time.time() - 400)
+        assert mgr.needs_step_up("user", max_age=300) is True
+
     def test_future_auth_timestamp_needs_step_up(self):
         """A future last_auth (clock skew or tampered shared state)
         must fail closed — negative age is not a recent auth."""

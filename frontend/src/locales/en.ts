@@ -96,6 +96,7 @@ export const en: Messages = {
   'stepup.reason': 'This operation requires re-authentication:',
   'stepup.onResource': 'on',
   'stepup.password': 'Password',
+  'stepup.totp': '2FA code (if enabled)',
   'stepup.failed': 'Password verification failed',
   'stepup.boundNote':
     'Verification binds to this exact operation and resource, ' +

@@ -96,6 +96,9 @@ class StepUpRequest(StrictBody):
     # generic recent-auth grant only (legacy callers).
     operation: str = Field(default="", max_length=64)
     resource: str = Field(default="", max_length=256)
+    # Second factor — required when the deployment has TOTP enrolled
+    # (AAL2 step-up); ignored otherwise.
+    totp: str | None = Field(default=None, max_length=64)
 
 
 class TokenBody(StrictBody):

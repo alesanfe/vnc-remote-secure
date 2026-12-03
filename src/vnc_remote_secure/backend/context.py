@@ -223,6 +223,10 @@ class PortalContext:
             if rec is not None:
                 sid, operator = rec
                 self._portal_sid = sid
+                # Deliberately NO record_auth_time here: resolving an
+                # existing session cookie is not a credential check.
+                # Refreshing the step-up clock on every request would
+                # keep it permanently fresh and void recency gates.
                 return True, operator
         from vnc_remote_secure.security.http_auth import authenticate_landing
 
@@ -236,13 +240,24 @@ class PortalContext:
             # A fresh credential check is a fresh authentication —
             # step-up-sensitive API actions (passkey register/revoke)
             # measure recency from this mark.
-            try:
-                from vnc_remote_secure.security.step_up_auth import record_auth_time
-
-                record_auth_time(username)
-            except Exception:  # noqa: BLE001 - best-effort marker
-                pass
+            self._touch_step_up_auth(username)
         return ok, (operator if ok else None)
+
+    def _touch_step_up_auth(self, username: str) -> None:
+        """Mark the operator as recently authenticated for step-up gates.
+
+        Called ONLY on paths that verify credentials — HTTP Basic
+        resolution here, plus login/step-up handlers elsewhere. Never
+        call it from session-cookie resolution: step-up recency must
+        measure time since the last *credential* check, so ordinary
+        API activity must not extend the window.
+        """
+        try:
+            from vnc_remote_secure.security.step_up_auth import record_auth_time
+
+            record_auth_time(username)
+        except Exception:  # noqa: BLE001 - best-effort marker
+            pass
 
     def _op_bind_ip(self) -> str | None:
         """Operator-session IP binding (opt-in).

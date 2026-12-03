@@ -291,6 +291,74 @@ class TestStepUp:
         assert h.errors or h.sent  # response written either way
 
 
+class TestStepUpFactor:
+    """``_verify_step_up_factor`` tri-state + AAL2 stamping wiring.
+
+    A bare password re-check is AAL1: ``mfa=True`` may only reach the
+    auth-policy context when a second factor was enrolled AND verified.
+    """
+
+    MFA = "vnc_remote_secure.security.mfa"
+
+    def _body(self, totp=None):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(password="pw", totp=totp)
+
+    def test_totp_ignored_when_disabled_not_aal2(self):
+        """MFA disabled + totp field sent → 'skipped', never 'verified'."""
+        with (
+            mock.patch(f"{self.MFA}.is_mfa_enabled", return_value=False),
+            mock.patch(f"{self.MFA}.verify_totp") as vt,
+        ):
+            assert auth_h._verify_step_up_factor(self._body(totp="123456")) == "skipped"
+        vt.assert_not_called()
+
+    def test_invalid_totp_not_aal2(self):
+        with (
+            mock.patch(f"{self.MFA}.is_mfa_enabled", return_value=True),
+            mock.patch(f"{self.MFA}.verify_totp", return_value=False),
+        ):
+            assert auth_h._verify_step_up_factor(self._body(totp="000000")) == "failed"
+
+    def test_missing_totp_when_enabled_fails(self):
+        with mock.patch(f"{self.MFA}.is_mfa_enabled", return_value=True):
+            assert auth_h._verify_step_up_factor(self._body()) == "failed"
+
+    def test_valid_totp_promotes_to_aal2(self):
+        with (
+            mock.patch(f"{self.MFA}.is_mfa_enabled", return_value=True),
+            mock.patch(f"{self.MFA}.verify_totp", return_value=True),
+        ):
+            assert auth_h._verify_step_up_factor(self._body(totp="123456")) == "verified"
+
+    def _post_with_factor(self, factor):
+        h = _json_handler({"password": "pw", "totp": "123456"})
+        refresh = mock.Mock()
+        with (
+            mock.patch(f"{AUDIT}.audit_event"),
+            mock.patch.object(
+                auth_h, "_verify_step_up_password", return_value={"username": "admin"}
+            ),
+            mock.patch.object(auth_h, "_verify_step_up_factor", return_value=factor),
+            mock.patch("vnc_remote_secure.security.step_up_auth.record_auth_time"),
+            mock.patch.object(auth_h, "_refresh_auth_policy_context", refresh),
+            mock.patch.object(auth_h, "_bind_step_up_grant", return_value=None),
+        ):
+            auth_h._post_step_up(h, {})
+        return refresh
+
+    def test_stamped_aal2_only_on_verified_factor(self):
+        """'skipped' (MFA off) must NOT stamp mfa — a stray totp field
+        proves nothing when no factor is enrolled."""
+        refresh = self._post_with_factor("skipped")
+        assert refresh.call_args.kwargs.get("mfa") is False
+
+    def test_verified_factor_stamps_aal2(self):
+        refresh = self._post_with_factor("verified")
+        assert refresh.call_args.kwargs.get("mfa") is True
+
+
 class TestStepUpPasswordVerify:
     def test_store_member_uses_store_verify(self):
         with (

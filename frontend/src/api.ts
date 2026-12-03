@@ -148,13 +148,15 @@ export const api = {
   /** Step-up grant: re-verify the operator password (~5 min of
       recent auth for gated routes). */
   stepUp: (password: string,
-           bind?: { operation?: string; resource?: string }) =>
+           bind?: { operation?: string; resource?: string },
+           totp = '') =>
     request<{ stepped_up: boolean; expires_in: number }>(
       'step-up',
       { method: 'POST',
         body: JSON.stringify({ password,
                                operation: bind?.operation ?? '',
-                               resource: bind?.resource ?? '' }) }),
+                               resource: bind?.resource ?? '',
+                               ...(totp ? { totp } : {}) }) }),
   /** Login ceremonies — unauthenticated, rate-limited server-side.
       On success the server sets vnc_op + vnc_csrf cookies; the
       returned csrf_token is cached via setCsrfToken. */
