@@ -239,9 +239,60 @@ class LinuxAdapter(PlatformAdapter):
                 cmd.extend(["-localhost", "yes"])
         except Exception:  # noqa: BLE001 - config lookup is best-effort
             pass
-        if password:
+        # Aislamiento: el escritorio gráfico corre como un usuario
+        # restringido dedicado (VNC_DESKTOP_USER, p.ej. vnc-desktop), no
+        # como el propietario del servicio. Se lanza vía ``sudo -u`` con
+        # el HOME del usuario aislado — misma técnica que el terminal
+        # web. Su .vnc/xstartup arranca startlxde-pi con la config del
+        # operador clonada en su home.
+        spawn_stdin = subprocess.DEVNULL
+        desktop_user = os.environ.get("VNC_DESKTOP_USER", "").strip()
+        isolated = False
+        if desktop_user:
+            try:
+                import pwd
+
+                isolated = pwd.getpwnam(desktop_user).pw_uid != os.geteuid()
+            except KeyError:
+                logger.warning(
+                    "VNC_DESKTOP_USER=%s no existe — el escritorio corre "
+                    "como el propietario del servicio",
+                    desktop_user,
+                )
+        if password and not isolated:
             passwd_file = self._write_vnc_password_file(password)
             cmd.extend(["-PasswordFile", passwd_file])
+        if isolated:
+            # El -PasswordFile debe vivir en el HOME del usuario aislado
+            # (él es quien lo lee, no el propietario del servicio): el
+            # wrapper sudo escribe el DES-obfuscation por stdin antes de
+            # exec'utar el servidor. Así ningún fichero compartido necesita
+            # permisos especiales.
+            import pwd as _pwd
+            import shlex
+            import tempfile
+
+            from vnc_remote_secure.vendor.d3des import encrypt_vnc_password
+
+            pw = _pwd.getpwnam(desktop_user)
+            vdir = os.path.join(pw.pw_dir, ".vnc")
+            vpass = os.path.join(vdir, "passwd")
+            inner_args = list(cmd)
+            if password:
+                inner_args += ["-PasswordFile", vpass]
+            inner = " ".join(shlex.quote(a) for a in inner_args)
+            pre = f"mkdir -p {shlex.quote(vdir)}"
+            if password:
+                pre += f" && umask 077 && cat >{shlex.quote(vpass)}"
+            sh_cmd = f"{pre} && exec {inner}"
+            cmd = [
+                "sudo", "-n", "-u", desktop_user,
+                "env", f"HOME={pw.pw_dir}", "/bin/sh", "-c", sh_cmd,
+            ]
+            if password:
+                spawn_stdin = tempfile.TemporaryFile()
+                spawn_stdin.write(encrypt_vnc_password(password))
+                spawn_stdin.seek(0)
         # The RFB server is an external binary that needs none of our
         # credentials — strip secret env vars like the service manager
         # does for websockify (password travels via -PasswordFile).
@@ -271,17 +322,28 @@ class LinuxAdapter(PlatformAdapter):
         except OSError:
             log_fh = subprocess.DEVNULL
         try:
-            return subprocess.Popen(
+            proc = subprocess.Popen(
                 cmd,
                 stdout=log_fh,
                 stderr=subprocess.STDOUT,
-                stdin=subprocess.DEVNULL,
+                stdin=spawn_stdin,
                 env=child_env,
                 start_new_session=True,
             )
         finally:
             if log_fh is not subprocess.DEVNULL:
                 log_fh.close()
+            # The child already holds a dup of the password pipe — the
+            # parent's TemporaryFile copy must not leak an fd per spawn.
+            if spawn_stdin is not subprocess.DEVNULL:
+                spawn_stdin.close()
+        try:
+            from vnc_remote_secure.monitoring.prometheus import inc_counter
+
+            inc_counter("vnc_remote_vnc_server_starts_total")
+        except Exception:  # noqa: BLE001 - metrics never break a spawn
+            pass
+        return proc
 
     @staticmethod
     def _write_vnc_password_file(password):
