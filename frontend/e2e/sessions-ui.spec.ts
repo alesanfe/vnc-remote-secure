@@ -16,6 +16,15 @@ async function adminPage(browser: Browser) {
       return { name, value: rest.join('='), url: serverInfo().base };
     }),
   );
+  // Shrink the 10 s revoke-undo window for the whole spec: the
+  // production window exists for human reaction time, and paying it
+  // here costs 10+ s of wall-clock per test — the dominant duration
+  // and timing-flake factor of this suite. The override is a
+  // test-only knob read once by Sessions.tsx.
+  await ctx.addInitScript(() => {
+    (window as unknown as { __VRS_UNDO_WINDOW_MS__: number })
+      .__VRS_UNDO_WINDOW_MS__ = 400;
+  });
   const page = await ctx.newPage();
   return { ctx, page, op };
 }

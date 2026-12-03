@@ -247,6 +247,14 @@ export default function Sessions() {
   // is only revoked if the timer actually fires. The timer survives
   // unmount so a navigation can't silently cancel the revocation.
   const revokeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Test-only knob: the e2e harness injects
+  // window.__VRS_UNDO_WINDOW_MS__ via addInitScript so revoke-undo
+  // flows don't cost 10 s of wall-clock per test (the dominant source
+  // of duration and timing-flakiness in sessions-ui.spec). Production
+  // never defines it — the 10 s safety window holds.
+  const undoMs: number =
+    (window as unknown as { __VRS_UNDO_WINDOW_MS__?: number })
+      .__VRS_UNDO_WINDOW_MS__ ?? 10_000;
   // Bulk selection: ids of rows the operator checked. Pruned whenever
   // the inventory changes (tab switch, refetch) so a checkbox can't
   // outlive the row it pointed at.
@@ -332,13 +340,13 @@ export default function Sessions() {
     revokeTimer.current = setTimeout(() => {
       revokeTimer.current = null;
       revoke.mutate(target.token_id);
-    }, 10_000);
+    }, undoMs);
     // Undo lives in the toast action — a non-blocking transient
     // notification with a real 'Deshacer' button.
     toast(t('sessions.revokeUndo', {
       id: target.token_id.slice(0, 8),
     }), {
-      duration: 10_000,
+      duration: undoMs,
       action: { label: t('common.undo'), onClick: undoRevoke },
     });
   };
@@ -375,9 +383,9 @@ export default function Sessions() {
         setSelected(new Set());
         qc.invalidateQueries({ queryKey: ['sessions'] });
       })();
-    }, 10_000);
+    }, undoMs);
     toast(t('sessions.bulkRevokeUndo', { count: ids.length }), {
-      duration: 10_000,
+      duration: undoMs,
       action: { label: t('common.undo'), onClick: undoBulkRevoke },
     });
   };
