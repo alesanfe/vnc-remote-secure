@@ -154,14 +154,25 @@ otel = [
 # checks tolerate behavioral change they must not. Expand
 # source_paths as the baseline stabilizes (whole-package mutation
 # is hours of CI).
-source_paths = ["src/vnc_remote_secure/security/token_signing.py"]
+source_paths = [
+    "src/vnc_remote_secure/security/token_signing.py",
+    # Step-up grants: the single-use/binding logic is security-critical
+    # (ADR-0013) — a surviving mutant here means consume/mint tolerates
+    # behavioral change (e.g. equality flipped) that voids the binding.
+    "src/vnc_remote_secure/security/step_up_auth.py",
+]
 # The mutant env only receives source_paths — copy the rest of the
 # package unchanged so intra-package imports resolve, and point the
-# runner at ONLY the relevant test file (the whole tests dir pulls
+# runner at ONLY the relevant test files (the whole tests dir pulls
 # unrelated suites whose deps may be missing).
 also_copy = ["src"]
-tests_dir = ["tests/unit/security/test_token_signing.py"]
-runner = "python -m pytest -x -q tests/unit/security/test_token_signing.py"
+tests_dir = [
+    "tests/unit/security/test_token_signing.py",
+    "tests/unit/security/test_step_up_auth.py",
+    "tests/unit/security/test_step_up_grants.py",
+    "tests/unit/security/test_properties.py",
+]
+runner = "python -m pytest -x -q tests/unit/security/test_token_signing.py tests/unit/security/test_step_up_auth.py tests/unit/security/test_step_up_grants.py tests/unit/security/test_properties.py"
 
 [project.scripts]
 vnc-remote = "vnc_remote_secure.cli:main"

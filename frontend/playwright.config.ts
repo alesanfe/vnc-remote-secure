@@ -17,6 +17,22 @@ export default defineConfig({
     locale: 'es-ES',
     screenshot: 'only-on-failure',
     trace: 'on-first-retry',
+    launchOptions: {
+      args: [
+        // Memory-constrained hosts (Pi homelab runs ~6 GB of services):
+        // cap the V8 heap per renderer and keep chromium lean — an
+        // uncapped renderer under memory pressure is killed mid-test
+        // ("Target crashed"), which is indistinguishable from an app
+        // failure. --no-zygote/--single-process are deliberately NOT
+        // used: they trade memory for stability in the wrong direction.
+        '--js-flags=--max-old-space-size=256',
+        '--disable-dev-shm-usage',
+        '--disable-gpu',
+        '--disable-extensions',
+        '--disable-background-networking',
+        '--mute-audio',
+      ],
+    },
   },
   globalSetup: './e2e/global-setup.ts',
   globalTeardown: './e2e/global-teardown.ts',

@@ -276,7 +276,13 @@ def consume_step_up(username: str, operation: str, resource: str = "", sid: str 
         if raw is None:
             return _deny("no_grant")
         payload = json.loads(raw)
-        grant_sid = payload.get("sid", "")
+        # A payload without a sid key is malformed — minting always
+        # writes it — or a legacy unbound grant (sid null). Either way
+        # fail closed: 'or ""' normalizes null so it never matches a
+        # real sid, and a missing key denies outright.
+        if "sid" not in payload or payload["sid"] is None:
+            return _deny("sid_mismatch")
+        grant_sid = payload["sid"]
         if grant_sid != sid:
             # Bound to a different operator session — deny. A caller
             # presenting NO sid must not satisfy a bound grant either:

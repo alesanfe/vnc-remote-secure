@@ -106,3 +106,39 @@ def test_guard_spawn_blocks_in_test_mode(monkeypatch):
         test_isolation.guard_spawn("lifecycle runner")
     monkeypatch.setenv("VRS_TEST_ALLOW_SPAWN", "1")
     test_isolation.guard_spawn("lifecycle runner")
+
+
+def test_grant_payload_missing_sid_key_denied():
+    """A grant payload without a sid key is malformed — current minting
+    always writes the key — and must fail closed even for a caller
+    presenting an empty sid. Otherwise a foreign/corrupted row would be
+    consumable as if it were an unbound grant."""
+    import json
+    from unittest import mock
+
+    import vnc_remote_secure.security.step_up_auth as sua
+    from vnc_remote_secure.security.shared_state import MemoryBackend
+
+    backend = MemoryBackend()
+    key = sua._grant_key("u", "open_terminal", "")
+    backend.set_ttl(sua._GRANT_NS, key, json.dumps({"nonce": "abc", "issued_at": 1}), 120)
+    with mock.patch.object(sua, "_grant_backend", lambda: backend):
+        assert sua.consume_step_up("u", "open_terminal", "", sid="") is False
+
+
+def test_legacy_null_sid_grant_not_consumable():
+    """Grants minted before the sid-binding fix stored sid as JSON null
+    (unbound). They must fail closed for every caller — the binding was
+    never established, so nothing legitimate can match."""
+    import json
+    from unittest import mock
+
+    import vnc_remote_secure.security.step_up_auth as sua
+    from vnc_remote_secure.security.shared_state import MemoryBackend
+
+    backend = MemoryBackend()
+    key = sua._grant_key("u", "open_terminal", "")
+    backend.set_ttl(sua._GRANT_NS, key, json.dumps({"nonce": "abc", "sid": None, "issued_at": 1}), 120)
+    with mock.patch.object(sua, "_grant_backend", lambda: backend):
+        assert sua.consume_step_up("u", "open_terminal", "", sid="") is False
+        assert sua.consume_step_up("u", "open_terminal", "", sid="real-sid") is False
