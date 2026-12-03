@@ -241,8 +241,8 @@ def test_open_enforces_step_up_for_operator_session(tmp_path, monkeypatch):
         raising=False,
     )
     monkeypatch.setattr(
-        "vnc_remote_secure.security.step_up_auth.require_step_up",
-        lambda user, action: "step-up required",
+        "vnc_remote_secure.security.step_up_auth.consume_step_up",
+        lambda *a, **kw: False,
         raising=False,
     )
 
@@ -279,8 +279,8 @@ def test_open_step_up_pass_registers_connection(tmp_path, monkeypatch):
         raising=False,
     )
     monkeypatch.setattr(
-        "vnc_remote_secure.security.step_up_auth.require_step_up",
-        lambda user, action: None,
+        "vnc_remote_secure.security.step_up_auth.consume_step_up",
+        lambda *a, **kw: True,
         raising=False,
     )
     monkeypatch.setattr(
@@ -296,6 +296,56 @@ def test_open_step_up_pass_registers_connection(tmp_path, monkeypatch):
 
     assert ws._authenticate() is True
     assert ws._ws_conn_id == 42
+
+
+def test_ws_step_up_does_not_refresh_auth_time(tmp_path, monkeypatch):
+    """Opening/keeping a terminal WS must never extend the step-up
+    recency window — only credential events may call record_auth_time."""
+    from unittest.mock import MagicMock
+
+    from vnc_remote_secure.services import terminal as term
+
+    ws = object.__new__(term.TerminalWebSocket)
+    ws.request = MagicMock()
+    ws.request.headers = {
+        "Cookie": "vnc_session=op-sess; vnc_op=op-sid",
+        "Origin": "http://127.0.0.1:8000",
+        "Authorization": "",
+    }
+    ws.request.remote_ip = "127.0.0.1"
+    ws.close = MagicMock()
+
+    monkeypatch.setattr(
+        "vnc_remote_secure.security.auth_gateway.check_authenticated",
+        lambda c, b: (True, "admin"),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        "vnc_remote_secure.security.step_up_auth.consume_step_up",
+        lambda *a, **kw: True,
+        raising=False,
+    )
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(
+        "vnc_remote_secure.security.auth_policy.evaluate",
+        lambda *a, **kw: SimpleNamespace(allowed=True, reason_code="ok"),
+        raising=False,
+    )
+    monkeypatch.setattr(
+        "vnc_remote_secure.security.auth_policy.auth_context_for",
+        lambda *a, **kw: {},
+        raising=False,
+    )
+    calls = []
+    monkeypatch.setattr(
+        "vnc_remote_secure.security.step_up_auth.record_auth_time",
+        lambda *a, **kw: calls.append((a, kw)),
+        raising=False,
+    )
+
+    assert ws._step_up_required("vnc_session=op-sess", "", op_sid="op-sid") is True
+    assert calls == []
 
 
 def test_open_ephemeral_only_skips_step_up(tmp_path, monkeypatch):
@@ -321,8 +371,8 @@ def test_open_ephemeral_only_skips_step_up(tmp_path, monkeypatch):
         raising=False,
     )
     monkeypatch.setattr(
-        "vnc_remote_secure.security.step_up_auth.require_step_up",
-        lambda *a: step_up_calls.append(a) or "should not run",
+        "vnc_remote_secure.security.step_up_auth.consume_step_up",
+        lambda *a, **kw: step_up_calls.append((a, kw)) or True,
         raising=False,
     )
     monkeypatch.setattr(
@@ -444,8 +494,8 @@ class TestGatewayReject:
             raising=False,
         )
         monkeypatch.setattr(
-            "vnc_remote_secure.security.step_up_auth.require_step_up",
-            lambda u, a: None,
+            "vnc_remote_secure.security.step_up_auth.consume_step_up",
+            lambda *a, **kw: True,
             raising=False,
         )
         monkeypatch.setattr(

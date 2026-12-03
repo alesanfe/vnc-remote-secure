@@ -377,6 +377,7 @@ export default function TerminalPage() {
       <StepUpDialog
         open={stepUpOpen}
         operation={t('sessions.res.terminal')}
+        operationId="open_terminal"
         onVerified={() => {
           setStepUpOpen(false);
           setAuthError(false);

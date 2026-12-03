@@ -66,3 +66,4 @@ deliberate `cli-only`/`api-only` cell).
 | `host.uninstall` | critical | `uninstall` | — | — | `public` | session | sync | `-` | partially |
 | `host.service` | moderate | `service --run` | — | — | `public` | session | sync | `-` | yes |
 | `ui.step_up` | low | — | `POST /step-up` | sí | `operator` | session | sync | `step_up_granted` | yes |
+| `open_terminal` | high | — | — | sí | `operator` | stepup-bound | sync | `terminal_open` | no |

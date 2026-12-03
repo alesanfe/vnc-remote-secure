@@ -411,24 +411,26 @@ class TerminalWebSocket:
         fut.add_done_callback(_discard)
         return fut
 
-    def _step_up_required(self, session_cookie, bearer):
-        """Enforce step-up auth for operator sessions.
+    def _step_up_required(self, session_cookie, bearer, op_sid=""):
+        """Enforce AAL2 step-up for operator sessions — a fresh single-use
+        grant bound to ``open_terminal`` on this session, minted by
+        ``POST /api/v1/step-up`` after the operator re-presents password
+        plus the enrolled second factor. A cookie-renewed session or a
+        bare recent login is not enough to open an operator shell.
 
         Applies to operator sessions — skipped only when the ephemeral
-        cookie is the SOLE credential (the previous behavior): a session
-        that is already permission-bound has no username for step-up to
-        challenge.
+        cookie is the SOLE credential: a session already permission-bound
+        has no username for step-up to challenge.
         """
         if not (bearer or session_cookie):
             return True
         from vnc_remote_secure.security.auth_gateway import check_authenticated
-        from vnc_remote_secure.security.step_up_auth import require_step_up
+        from vnc_remote_secure.security.step_up_auth import consume_step_up
 
         _authed, ws_user = check_authenticated(session_cookie, bearer)
         if ws_user:
-            step_up_err = require_step_up(ws_user, "open_terminal")
-            if step_up_err:
-                self.close(code=1008, reason=step_up_err)
+            if not consume_step_up(ws_user, "open_terminal", "", sid=op_sid):
+                self.close(code=1008, reason="step-up required")
                 return False
             from vnc_remote_secure.security.auth_policy import (
                 auth_context_for,
@@ -503,7 +505,9 @@ class TerminalWebSocket:
                 resource="terminal",
                 client_ip=client_ip_from(self.request.headers, self.request.remote_ip),
             )
-        if not self._step_up_required(session_cookie, bearer):
+        if not self._step_up_required(
+            session_cookie, bearer, op_sid=cookie_value(cookie, "vnc_op")
+        ):
             return False
         # Register the connection so revocation can close it live.
         token = eph or bearer or session_cookie

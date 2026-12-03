@@ -708,6 +708,20 @@ OPERATIONS: dict[str, OperationSpec] = {
             api_route="POST /step-up",
             reversible="yes",
         ),
+        # Operator shell — WS upgrade, not a JSON route. Catalogued as
+        # stepup-bound so the grant minted by /step-up is bound to THIS
+        # operation and consumed once at WS open (AAL2: a cookie-renewed
+        # session alone can never open a shell).
+        _op(
+            "open_terminal",
+            "Abrir terminal web",
+            "high",
+            "operator",
+            authentication_policy="stepup-bound",
+            supports_cli=False,
+            supports_api=False,
+            audit_event="terminal_open",
+        ),
     ]
 }
 
