@@ -93,28 +93,17 @@ def _child_rlimits(apply_nproc=True):
     return _apply
 
 
-def _restricted_user_prefix():
-    """Return argv prefix to drop privileges to ``WEBTERM_USER``.
+def _drop_target():
+    """Return the ``(username, pw)`` record ``WEBTERM_USER`` drops to.
 
-    When ``WEBTERM_USER`` names an existing account and this process
-    runs as root, terminal commands are spawned as that user instead
-    of the service account — the shell can no longer read the
-    service's secrets, PID files or other services' state. Prefers
-    ``setpriv`` (no PAM), falls back to ``runuser``. Returns ``None``
-    when privilege dropping is unavailable or not configured.
+    Shared validation for ``_restricted_user_prefix`` and
+    ``_terminal_home``: rejects empty values, unsafe names and
+    nonexistent accounts. Returns ``None`` when no drop is configured.
     """
     import pwd  # pylint: disable=import-error
-    import shutil as _shutil
 
     user = os.environ.get("WEBTERM_USER", "").strip()
     if not user:
-        return None
-    if os.geteuid() != 0:  # pylint: disable=no-member
-        logger.warning(
-            "WEBTERM_USER=%s ignored — not running as root; terminal "
-            "commands execute as the service user",
-            user,
-        )
         return None
     try:
         from vnc_remote_secure.core.validation import validate_username
@@ -124,30 +113,115 @@ def _restricted_user_prefix():
         logger.warning("WEBTERM_USER rejected: %s", exc)
         return None
     try:
-        pw = pwd.getpwnam(user)
+        return user, pwd.getpwnam(user)
     except KeyError:
         logger.warning("WEBTERM_USER=%s does not exist — ignoring", user)
         return None
-    setpriv = _shutil.which("setpriv")
-    if setpriv:
-        return [
-            setpriv,
-            "--reuid",
-            str(pw.pw_uid),
-            "--regid",
-            str(pw.pw_gid),
-            "--clear-groups",
-            "--",
-        ]
-    runuser = _shutil.which("runuser")
-    if runuser:
-        return [runuser, "-u", user, "--"]
-    logger.warning(
-        "WEBTERM_USER=%s configured but neither setpriv nor runuser "
-        "found — terminal runs as the service user",
-        user,
-    )
-    return None
+
+
+def _restricted_user_prefix():
+    """Return argv prefix to drop privileges to ``WEBTERM_USER``.
+
+    When ``WEBTERM_USER`` names an existing account, terminal commands
+    are spawned as that user instead of the service account — the shell
+    can no longer read the service's secrets, PID files or other
+    services' state, and a restricted account cannot sudo back to root.
+
+    As root the drop uses ``setpriv`` (no PAM) or ``runuser``. As an
+    unprivileged service account the only privilege boundary is
+    ``sudo -n -u`` — which requires a scoped NOPASSWD rule naming the
+    service account as caller and the target in the runas spec (e.g.
+    ``alesanfe ALL=(vnc-term) NOPASSWD: ALL``). Returns ``None`` when no
+    drop mechanism is available, letting the caller fall back to the
+    bubblewrap filesystem sandbox.
+    """
+    import shutil as _shutil
+
+    target = _drop_target()
+    if target is None:
+        return None
+    user, pw = target
+
+    if os.geteuid() == 0:  # pylint: disable=no-member
+        setpriv = _shutil.which("setpriv")
+        if setpriv:
+            return [
+                setpriv,
+                "--reuid",
+                str(pw.pw_uid),
+                "--regid",
+                str(pw.pw_gid),
+                "--clear-groups",
+                "--",
+            ]
+        runuser = _shutil.which("runuser")
+        if runuser:
+            return [runuser, "-u", user, "--"]
+        logger.warning(
+            "WEBTERM_USER=%s configured but neither setpriv nor runuser "
+            "found — terminal runs as the service user",
+            user,
+        )
+        return None
+
+    return _sudo_user_prefix(user)
+
+
+_SUDO_USERDROP = None
+
+
+def _sudo_user_prefix(user: str):
+    """Return ``sudo -n -u <user> --`` when the service may run as ``user``.
+
+    The unprivileged service account cannot setuid on its own — sudo
+    provides the only privilege boundary. Probed once and cached (a fork
+    + sudo exec on every keystroke-level spawn is too costly); a declined
+    probe is cached too so a missing sudoers rule does not re-probe per
+    command. ``sudo -n`` fails fast instead of prompting, and the scoped
+    sudoers entry keeps this a pure downgrade path.
+    """
+    global _SUDO_USERDROP
+    import shutil as _shutil
+
+    sudo = _shutil.which("sudo")
+    if not sudo:
+        return None
+    if _SUDO_USERDROP is None:
+        try:
+            from vnc_remote_secure.core.processes import run_cmd
+
+            res = run_cmd([sudo, "-n", "-u", user, "--", "true"], capture_output=True, timeout=5)
+            _SUDO_USERDROP = res.returncode == 0
+        except Exception:  # noqa: BLE001 - probe is best-effort
+            _SUDO_USERDROP = False
+        if not _SUDO_USERDROP:
+            logger.warning(
+                "WEBTERM_USER=%s configured but 'sudo -n -u %s' is not "
+                "permitted — add a NOPASSWD sudoers rule or run the "
+                "service as root; terminal commands run as the service "
+                "user",
+                user,
+                user,
+            )
+    return [sudo, "-n", "-u", user, "--"] if _SUDO_USERDROP else None
+
+
+def _terminal_home():
+    """Home dir the spawned shell should start in.
+
+    When commands drop to ``WEBTERM_USER`` the shell runs as that
+    account — starting it in the service account's home would leave a
+    restricted user somewhere it cannot write. Use the drop user's own
+    home instead; fall back to the service account's when no drop is
+    configured.
+    """
+
+    target = _drop_target()
+    if target is not None and _restricted_user_prefix() is not None:
+        home = target[1].pw_dir
+        if home and os.path.isdir(home):
+            return home
+    return os.environ.get("USERPROFILE") or os.path.expanduser("~")
 
 
 _BWRAP_USABLE = None

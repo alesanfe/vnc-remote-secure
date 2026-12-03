@@ -65,6 +65,7 @@ from vnc_remote_secure.services.terminal_spawn import (  # noqa: F401
     _restricted_user_prefix,
     _sandbox_prefix,
     _shell_allowed,
+    _terminal_home,
 )
 
 # Common commands for tab completion (no duplicates)
@@ -538,7 +539,7 @@ class TerminalWebSocket:
         import time as _time
 
         self._opened_at = _time.time()
-        home = os.environ.get("USERPROFILE") or os.path.expanduser("~")
+        home = _terminal_home()
         self.cwd = home if os.path.isdir(home) else ("C:\\" if os.name == "nt" else "/")
         self.history = []
         logger.info("Client connected from %s", self.request.remote_ip)
