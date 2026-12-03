@@ -27,7 +27,11 @@ function isCancel(e: unknown): boolean {
 }
 
 function b64d(s: string): ArrayBuffer {
-  const pad = '='.repeat((-s.length) % 4);
+  // (-len) % 4 is NEGATIVE in JS for len%4 != 0 (e.g. -7 % 4 = -3)
+  // and repeat() throws on negative counts — the correct padding
+  // count is (4 - len%4) % 4. Strings whose length already aligns
+  // happened to work, which is why this survived unnoticed.
+  const pad = '='.repeat((4 - (s.length % 4)) % 4);
   const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + pad);
   const buf = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);

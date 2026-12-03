@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, ApiError, type SessionPreview } from '../api';
 import { Check, Link2, X } from 'lucide-react';
 import { roleLabel, useI18n } from '../i18n';
@@ -210,17 +210,27 @@ export function ShareAccept({ token }: { token: string }) {
  * and wipes it IMMEDIATELY (history/history.replaceState) so it
  * cannot leak via Referer, screenshots or the address bar.
  */
+// Fragment links (/share#t=…) are the only accepted form — the
+// credential leaves the URL before first render and never reaches the
+// server (hash is not sent in the HTTP request). The capture MUST be
+// idempotent and outside the render pass: React may legally discard
+// and restart the initial render (concurrent mode), and on WebKit the
+// first pass is consistently re-run — a useState initializer that
+// reads-then-wipes the hash is a side effect during render, so the
+// second pass used to find an empty fragment and the token was lost.
+// Module-level capture runs exactly once per page load, so re-renders
+// and remounts always see the same credential. Each share visit is a
+// fresh full navigation, so there is no cross-visit staleness.
+function captureShareToken(): string {
+  const hash = window.location.hash || '';
+  const token = hash.startsWith('#t=') ? hash.slice(3)
+    : hash.length > 1 ? hash.slice(1)
+    : '';
+  if (token) window.history.replaceState(null, '', '/');
+  return token;
+}
+const initialShareToken = captureShareToken();
+
 export default function SharePage() {
-  const [token] = useState(() => {
-    // Fragment links (/share#t=…) are the only accepted form — the
-    // credential leaves the URL before first render and never reaches
-    // the server (hash is not sent in the HTTP request).
-    const hash = window.location.hash || '';
-    const t = hash.startsWith('#t=') ? hash.slice(3)
-      : hash.length > 1 ? hash.slice(1)
-      : '';
-    window.history.replaceState(null, '', '/');
-    return t;
-  });
-  return <ShareAccept token={token} />;
+  return <ShareAccept token={initialShareToken} />;
 }
