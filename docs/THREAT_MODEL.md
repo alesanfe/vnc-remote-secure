@@ -105,13 +105,28 @@ recommended for higher-security deployments.
 
 - **Escalation via Web Terminal.** The Web Terminal grants shell access. A
   misconfiguration or an overly permissive temporary user could allow
-  escalation to root or another system user.
+  escalation to root or another system user. On Linux commands now drop
+  to the restricted `WEBTERM_USER` account via scoped `sudo -n -u`
+  (or `setpriv` as root); on Windows they run inside an AppContainer.
+  Opening the shell at all requires a single-use step-up grant
+  (`open_terminal`, see ADR-0013).
+- **Escalation via the desktop session.** The graphical desktop runs as
+  the dedicated restricted `VNC_DESKTOP_USER` account (ADR-0014), not
+  the service owner: the session inherits neither the operator's files
+  nor their sudo rights, and the restricted account cannot sudo back.
 - **Temporary user misuse.** If `KEEP_TEMP_USER=true` is set or the
   temporary user is not removed on exit, the account persists and may become
   a stepping stone for privilege escalation.
 - **Service account over-privilege.** If services run as root or
   Administrator instead of a least-privilege account, a compromise of any
   service yields full host control.
+- **Step-up grant theft/race.** A stolen or replayed step-up grant could
+  unlock a destructive operation. Grants are bound to
+  operation+resource+session id, expire after 120 s, and are claimed
+  atomically single-use through the shared-state backend; cross-session
+  reuse, expiry races and double consumption fail closed
+  (`sid_mismatch`/`already_consumed`/`no_grant` denials, counted in
+  metrics).
 
 ## Existing Controls
 
@@ -162,6 +177,25 @@ The following controls, previously planned, are now implemented:
   `TERMINAL_WINDOWS_SANDBOX` / `VNC_WINDOWS_SANDBOX`
   (`auto`|`strict`|`off`); hardened profiles promote `auto` to `strict`
   (`platform/windows/sandbox.py`).
+- **Single-use step-up grants (AAL2).** Step-up is no longer a reusable
+  recency window: `POST /api/v1/step-up` verifies password plus the
+  enrolled TOTP factor and mints a grant bound to the catalog
+  operation, resource and session id, single-use, 120 s TTL, claimed
+  atomically in the shared-state backend (ADR-0013). `stepup-bound`
+  operations (e.g. `open_terminal`) consume the grant exactly once.
+  `record_auth_time` fires only on credential-verification events, so
+  ordinary session activity cannot extend re-authentication windows.
+  Grant lifecycle is observable via Prometheus counters.
+- **Linux user isolation for remote surfaces.** The graphical desktop
+  runs as `VNC_DESKTOP_USER` and terminal commands as `WEBTERM_USER`
+  (ADR-0014) — dedicated restricted accounts with cloned-but-secret-free
+  desktop configuration, downgrade-only sudoers rules, and no path back
+  to the operator's privileges.
+- **noVNC autologin.** The RFB password is injected as a `getConfigVar`
+  default in the served `webutil.js` — never in URLs, history or logs
+  (ADR-0015). Accepted exposure: readable by already-authenticated
+  sessions, which can control the desktop anyway; RFB and the
+  websockify bridge remain loopback-only.
 
 ## Planned Controls
 
@@ -200,6 +234,23 @@ These controls are recommended but not yet implemented:
   applies to ephemeral sessions through the authenticated WS
   endpoint; direct RFB access to the VNC server port is a separate
   channel (bind it to loopback or use a view-only VNC password).
+
+## Abuse Cases
+
+Specific adversarial scenarios and their outcomes under the current controls:
+
+| Abuse case | Expected outcome |
+|------------|------------------|
+| **Cross-session grant reuse** — attacker copies a step-up grant and presents it from another session | Denied: grant carries the minter's session id; `sid_mismatch` fail-closed (`consume_step_up`). |
+| **Grant theft within the same session** — XSS reads the grant before use | Narrow window: grant is never exposed to JavaScript (server-side key); even if the step-up response were captured, binding limits use to the exact operation+resource and 120 s TTL. |
+| **Grant race** — two requests consume the same grant concurrently | Exactly one wins: the nonce is claimed atomically with `set_if_absent` before deletion; the loser gets `already_consumed`. |
+| **Grant replay after use** | Denied: consumed nonce persists in the consumed namespace for the TTL. |
+| **CSRF logout** — cross-site POST to `/session/logout` | Blocked: `vnc_csrf` + X-CSRF-Token header gate, `SameSite` cookies, Origin/Sec-Fetch-Site checks. |
+| **WS privilege escalation** — terminal WebSocket opened with a cookie-renewed but non-fresh session | Denied: `open_terminal` is `stepup-bound` — a single-use grant must be consumed at WS open; recency alone is insufficient. |
+| **Passkey replay** — re-submitted WebAuthn assertion | Rejected by the authenticator ceremony (challenge single-use, counter validation in `security/passkeys`). |
+| **TOTP replay** — same code reused inside the drift window | Rejected: the TOTP verifier consumes codes single-use across the drift window at both login and step-up. |
+| **Step-up extension by activity** — keeping the recency window alive with ordinary API calls | No effect: `record_auth_time` fires only on credential-verification events; covered by regression tests. |
+| **RFB password reuse after revocation** — guest copies the password from `webutil.js` and reconnects post-revocation | Blocked: revocation closes the authenticated WS transport (registry); direct RFB/websockify are loopback-only. |
 
 ## Risk Matrix
 

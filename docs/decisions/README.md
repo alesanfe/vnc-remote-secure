@@ -47,3 +47,6 @@ What could go wrong?
 | [0010](ADR-010-unified-token-signing.md) | Unified token signing with type separation | Accepted |
 | [0011](ADR-011-shared-state-abstraction.md) | Shared state abstraction for multi-process deployments | Accepted |
 | [0012](ADR-012-delegated-sso-and-operator-session-ip-binding.md) | Delegated SSO and opt-in operator-session IP binding | Accepted |
+| [0013](ADR-013-single-use-step-up-grants.md) | Single-use step-up grants bound to operation, resource and session | Accepted |
+| [0014](ADR-014-dedicated-restricted-users.md) | Dedicated restricted users for remote surfaces (Linux) | Accepted |
+| [0015](ADR-015-novnc-autologin-webutil-injection.md) | noVNC autologin via injected webutil.js defaults | Accepted |
