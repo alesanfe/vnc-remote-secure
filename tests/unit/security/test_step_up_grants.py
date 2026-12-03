@@ -58,6 +58,18 @@ def test_grants_are_per_user():
     assert not step_up_auth.consume_step_up("bob", "backup.restore", "b.tar")
 
 
+def test_grant_expires_after_ttl():
+    """A grant older than GRANT_TTL_SECONDS is dead — expiry is enforced
+    by the backend TTL, not by caller discipline."""
+    import time_machine
+
+    step_up_auth.grant_step_up("op", "backup.restore", "b.tar", sid="s1")
+    assert step_up_auth.pending_step_up("op", "backup.restore", "b.tar")
+    with time_machine.travel(step_up_auth.time.time() + step_up_auth.GRANT_TTL_SECONDS + 5):
+        assert not step_up_auth.consume_step_up("op", "backup.restore", "b.tar", sid="s1")
+        assert not step_up_auth.pending_step_up("op", "backup.restore", "b.tar")
+
+
 # --- isolation guard ----------------------------------------------------------
 
 
