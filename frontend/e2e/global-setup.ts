@@ -65,6 +65,15 @@ export default async function globalSetup() {
         AUTH_MAX_ATTEMPTS: '3',
         AUTH_LOCKOUT_SECONDS: '2',
         AUTH_LOCKOUT_ESCALATION: 'false',
+        // Passkey ceremonies are exercised with a CDP virtual
+        // authenticator in passkey.spec.ts. The RP id must match the
+        // host the browser actually visits (127.0.0.1, not the
+        // 'localhost' default) or credentials.create throws
+        // SecurityError, and the server verifies the exact origin —
+        // scheme, host AND port — during the ceremony.
+        WEBAUTHN_ENABLED: 'true',
+        WEBAUTHN_RP_ID: 'localhost',
+        WEBAUTHN_ORIGIN: `http://localhost:${port}`,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     },

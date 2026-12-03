@@ -59,7 +59,7 @@ test.describe('accessibility', () => {
     await page.goto(`${serverInfo().base}/admin/`);
     const user = page.getByLabel('Usuario');
     const pass = page.getByLabel('Contraseña');
-    const submit = page.getByRole('button', { name: 'Entrar' });
+    const submit = page.getByRole('button', { name: 'Entrar', exact: true });
     await expect(user).toBeVisible();
 
     // Realistic keyboard flow — the submit button is deliberately

@@ -22,7 +22,7 @@ test('wrong password shows an error, right password enters', async ({
   await page.goto(`${base}/admin/`);
 
   await page.getByLabel('Usuario').fill(ADMIN.username);
-  const submit = page.getByRole('button', { name: 'Entrar' });
+  const submit = page.getByRole('button', { name: 'Entrar', exact: true });
   await page.getByLabel('Contraseña').fill('wrong-password');
   // The submit button is disabled while React flushes the input
   // state — clicking in that window drops the submission silently
@@ -46,7 +46,7 @@ test('logout returns to the login page', async ({ page }) => {
   await page.goto(`${base}/admin/`);
   await page.getByLabel('Usuario').fill(ADMIN.username);
   await page.getByLabel('Contraseña').fill(ADMIN.password);
-  const enter = page.getByRole('button', { name: 'Entrar' });
+  const enter = page.getByRole('button', { name: 'Entrar', exact: true });
   await expect(enter).toBeEnabled();
   await enter.click();
   await expect(
