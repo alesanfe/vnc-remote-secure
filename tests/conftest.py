@@ -222,20 +222,30 @@ def _restore_environ():
 
 @pytest.fixture(autouse=True)
 def _restore_package_log_propagation():
-    """Restore ``propagate`` on the package logger after every test.
+    """Restore the ``vnc_remote_secure`` logger's handlers/level/propagate
+    after every test.
 
     ``core.logging.setup_logging()`` sets ``propagate = False`` on the
     ``vnc_remote_secure`` logger — deliberately, to avoid duplicate
     stderr output in production. But caplog captures at the *root*
     logger, so any test that triggers setup_logging() blinds caplog
     for every later test in the process (order-dependent flake).
+
+    It also leaves a ``StreamHandler`` bound to *that test's*
+    ``sys.stderr`` capture object: the next ``setup_logging()`` call
+    sees non-empty ``logger.handlers`` and discards its fresh handler,
+    so records go to a dead stream and ``capsys`` reads nothing —
+    another order-dependent flake (pytest-randomly shuffles order).
+    Snapshot and restore the whole mutable logging state instead.
     """
-    yield
     import logging
 
     lg = logging.getLogger("vnc_remote_secure")
-    if lg.propagate is False:
-        lg.propagate = True
+    saved = (lg.handlers[:], lg.level, lg.propagate)
+    yield
+    lg.handlers[:] = saved[0]
+    lg.setLevel(saved[1])
+    lg.propagate = saved[2]
 
 
 @pytest.fixture(autouse=True)

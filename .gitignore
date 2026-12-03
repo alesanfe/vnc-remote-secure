@@ -174,3 +174,4 @@ dist_lint/
 mutants/
 .mutmut-cache
 audit-evidence/
+.venv-test/
