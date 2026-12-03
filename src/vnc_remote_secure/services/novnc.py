@@ -37,6 +37,7 @@ Security model:
 """
 
 import contextlib
+import json
 import logging
 import os
 import sys
@@ -337,6 +338,55 @@ def _resolve_static(root: str, path: str):
     return None
 
 
+def _autologin_webutil(root: str):
+    """Return app/webutil.js with the VNC credentials injected as
+    ``getConfigVar`` defaults — ``None`` when unavailable.
+
+    noVNC resolves settings through getConfigVar (hash → query →
+    default). Injecting ``autoconnect`` and the RFB ``password`` as
+    defaults makes vnc.html connect without the credentials dialog,
+    while explicit URL params still override the injected values.
+
+    The secret lives only inside the served script: it never appears
+    in the URL, browser history, referers, or access logs — and the
+    script is only served to sessions that already passed the auth
+    gateway. Authorized users can already control the desktop, so
+    exposing the RFB secret to them grants nothing new.
+    """
+    password = os.environ.get("VNC_PASSWORD", "")
+    if not password:
+        return None
+    try:
+        with open(os.path.join(root, "app", "webutil.js"), encoding="utf-8") as fh:
+            src = fh.read()
+    except OSError:
+        return None
+    anchor = "const val = getHashVar(name);"
+    if src.count(anchor) != 1:
+        logger.warning(
+            "noVNC autologin unavailable — vendored webutil.js changed; "
+            "the credentials dialog will appear until the patch is refreshed"
+        )
+        return None
+    defaults = json.dumps({
+        "autoconnect": "true",
+        "password": password,
+        # WAN tuning: zlib level 4 (def 2) shrinks frames over the
+        # slow link for a modest Pi-side CPU cost; 'scale' fits the
+        # 1280x720 desktop to the window; reconnect recovers from
+        # transient drops without manual reload.
+        "compression": "4",
+        "resize": "scale",
+        "reconnect": "true",
+    })
+    inject = (
+        f"const _vrsAuto = {defaults};\n"
+        "    if (_vrsAuto[name] !== undefined) defVal = _vrsAuto[name];\n"
+        f"    {anchor}"
+    )
+    return src.replace(anchor, inject)
+
+
 def make_app(novnc_dir: str | None = None):
     """Build the FastAPI noVNC application.
 
@@ -350,6 +400,7 @@ def make_app(novnc_dir: str | None = None):
         FileResponse,
         JSONResponse,
         RedirectResponse,
+        Response,
     )
     from starlette.websockets import WebSocket, WebSocketDisconnect
 
@@ -357,6 +408,8 @@ def make_app(novnc_dir: str | None = None):
 
     root = os.path.realpath(novnc_dir or os.environ.get("NOVNC_DIR", "."))
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    webutil_patched = _autologin_webutil(root)
+    webutil_path = os.path.join(root, "app", "webutil.js")
 
     def _unauthorized(reason: str) -> JSONResponse:
         return JSONResponse(
@@ -560,6 +613,8 @@ def make_app(novnc_dir: str | None = None):
                         return RedirectResponse(f"/{cand}")
                     return FileResponse(hit[1])
             return JSONResponse({"error": "not found"}, status_code=404)
+        if webutil_patched is not None and target == webutil_path:
+            return Response(webutil_patched, media_type="application/javascript")
         return FileResponse(target)
 
     return app
