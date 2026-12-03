@@ -44,5 +44,23 @@ export default defineConfig({
   },
   globalSetup: './e2e/global-setup.ts',
   globalTeardown: './e2e/global-teardown.ts',
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  // Browser matrix (ISO 25010 compatibility): chromium runs the full
+  // suite; firefox/webkit run the core smoke specs (session security,
+  // login, public surfaces, share flow) — tripling the full 108-test
+  // suite on a serial worker would cost 30-45 min for marginal gain,
+  // while the smoke subset still catches engine-specific breakage in
+  // cookies, CSRF, rendering and the share contract.
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    {
+      name: 'firefox',
+      use: { browserName: 'firefox' },
+      testMatch: ['session.spec.ts', 'login.spec.ts', 'public-pages.spec.ts', 'share.spec.ts'],
+    },
+    {
+      name: 'webkit',
+      use: { browserName: 'webkit' },
+      testMatch: ['session.spec.ts', 'login.spec.ts', 'public-pages.spec.ts', 'share.spec.ts'],
+    },
+  ],
 });
