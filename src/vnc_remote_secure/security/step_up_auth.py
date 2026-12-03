@@ -236,7 +236,23 @@ def grant_step_up(username: str, operation: str, resource: str = "", sid: str = 
             json.dumps(payload),
             GRANT_TTL_SECONDS,
         )
+        _metric("vnc_remote_stepup_grants_created_total")
     return nonce
+
+
+def _metric(name: str, labels: str = ""):
+    """Best-effort counter bump — metrics must never break auth."""
+    try:
+        from vnc_remote_secure.monitoring.prometheus import inc_counter
+
+        inc_counter(name, labels)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _deny(reason: str) -> bool:
+    _metric("vnc_remote_stepup_grants_denied_total", f"reason={reason}")
+    return False
 
 
 def consume_step_up(username: str, operation: str, resource: str = "", sid: str = "") -> bool:
@@ -249,12 +265,12 @@ def consume_step_up(username: str, operation: str, resource: str = "", sid: str 
     every backend) before the grant row is removed."""
     be = _grant_backend()
     if be is None:
-        return False
+        return _deny("no_backend")
     key = _grant_key(username, operation, resource)
     try:
         raw = be.get(_GRANT_NS, key)
         if raw is None:
-            return False
+            return _deny("no_grant")
         payload = json.loads(raw)
         grant_sid = payload.get("sid")
         if grant_sid is not None and grant_sid != sid:
@@ -262,15 +278,16 @@ def consume_step_up(username: str, operation: str, resource: str = "", sid: str 
             # presenting NO sid must not satisfy a bound grant either:
             # requiring equality keeps the binding meaningful when a
             # transport fails to resolve the cookie.
-            return False
+            return _deny("sid_mismatch")
         nonce = payload.get("nonce", "")
         if not be.set_if_absent(_CONSUMED_NS, nonce, username, GRANT_TTL_SECONDS):
-            return False  # already consumed by a racing request
+            return _deny("already_consumed")  # racing request won
         be.delete(_GRANT_NS, key)
+        _metric("vnc_remote_stepup_grants_consumed_total")
         return True
     except Exception:  # noqa: BLE001 - fail closed
         logger.debug("step-up grant consume failed", exc_info=True)
-        return False
+        return _deny("error")
 
 
 def pending_step_up(username: str, operation: str, resource: str = "") -> bool:

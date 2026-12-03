@@ -147,6 +147,14 @@ _NS_COUNTERS = "prometheus_counters"
 _NS_GAUGES = "prometheus_gauges"
 
 
+def _invalidate_render_cache():
+    """A metric write makes any cached exposition stale — drop it so the
+    next scrape reflects the new value instead of serving data up to
+    ``_render_ttl`` old."""
+    _render_cache["text"] = ""
+    _render_cache["mono"] = 0.0
+
+
 def inc_counter(name: str, labels: str = "", value: int = 1):
     """Increment a counter metric — memory only, no I/O."""
     global _gauge_seq
@@ -157,6 +165,7 @@ def inc_counter(name: str, labels: str = "", value: int = 1):
     with _flush_lock:
         nk = (name, key)
         _pending_counters[nk] = _pending_counters.get(nk, 0) + value
+    _invalidate_render_cache()
     _ensure_flush_worker()
 
 
@@ -172,6 +181,7 @@ def set_gauge(name: str, value: float, labels: str = ""):
     with _flush_lock:
         _gauge_seq += 1
         _pending_gauges[(name, key)] = (value, _gauge_seq)
+    _invalidate_render_cache()
     _ensure_flush_worker()
 
 

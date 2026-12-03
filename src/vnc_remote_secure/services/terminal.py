@@ -917,6 +917,12 @@ class TerminalWebSocket:
                 # Orphan guard: shells die with this service even if
                 # the service dies before running cleanup.
                 _assign_to_kill_job(proc)
+            try:
+                from vnc_remote_secure.monitoring.prometheus import inc_counter
+
+                inc_counter("vnc_remote_terminal_spawns_total")
+            except Exception:  # noqa: BLE001 - metrics never break a shell
+                pass
             self.current_process = proc
         except Exception as e:
             log_exception(e, "Web Terminal subprocess start")
