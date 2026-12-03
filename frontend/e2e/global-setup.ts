@@ -56,6 +56,15 @@ export default async function globalSetup() {
         // IP in seconds — legitimate test traffic the per-IP windows
         // would 429. Test-only escape hatch in api_v1._rate_limit.
         VRS_API_RATE_LIMIT_DISABLED: 'true',
+        // The auth lockout is NOT covered by the flag above (it is a
+        // separate brute-force control) — shrink its constants so the
+        // rate-limit spec can exercise a real lockout in seconds
+        // without poisoning the rest of the suite: 2 s lockouts
+        // expire between tests, and successful logins reset the
+        // budget anyway.
+        AUTH_MAX_ATTEMPTS: '3',
+        AUTH_LOCKOUT_SECONDS: '2',
+        AUTH_LOCKOUT_ESCALATION: 'false',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
