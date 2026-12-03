@@ -5,7 +5,15 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { SearchAddon } from '@xterm/addon-search';
 import { ClipboardAddon } from '@xterm/addon-clipboard';
 import { SerializeAddon } from '@xterm/addon-serialize';
-import { Download } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Download,
+  RefreshCw,
+  Search,
+  SquareTerminal,
+  X,
+} from 'lucide-react';
 import '@xterm/xterm/css/xterm.css';
 import { api, type PortalData } from '../api';
 import { useI18n } from '../i18n';
@@ -65,7 +73,8 @@ export default function TerminalPage() {
     const term = new Terminal({
       cursorBlink: true,
       fontSize: 14,
-      fontFamily: 'Consolas, "Courier New", monospace',
+      fontFamily:
+        '"Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace',
       theme: {
         background: '#1e1e1e',
         foreground: '#cccccc',
@@ -286,30 +295,67 @@ export default function TerminalPage() {
 
   return (
     <main className="term-page">
-      <div
-        className={`status status-${state}`}
-        role="status"
-        aria-live="polite"
-        style={{ position: 'fixed', top: 46, right: 10, zIndex: 100 }}
-      >
-        {authError
-          ? t('terminal.unauthorized')
-          : label}
-      </div>
-      {(state === 'error' || state === 'disconnected') && (
-        <button
-          type="button"
-          className="ghost"
-          style={{ position: 'fixed', top: 74, right: 10,
-                   zIndex: 100 }}
-          onClick={() => {
-            setAuthError(false);
-            setRetryNonce((n) => n + 1);
-          }}
-        >
-          {t('terminal.reconnect')}
-        </button>
-      )}
+      <header className="term-toolbar">
+        <div className="term-toolbar-left">
+          <SquareTerminal size={16} className="term-toolbar-icon" aria-hidden="true" />
+          <span className="term-toolbar-title">{t('terminal.title')}</span>
+          <span className="term-toolbar-host">{window.location.host}</span>
+        </div>
+        <div className="term-toolbar-right">
+          <span
+            className={`term-status term-status-${state}`}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="term-dot" aria-hidden="true" />
+            {authError ? t('terminal.unauthorized') : label}
+          </span>
+          <button
+            type="button"
+            className="ghost icon-btn"
+            title={t('terminal.search')}
+            aria-label={t('terminal.search')}
+            onClick={() => setFindOpen(true)}
+          >
+            <Search size={14} aria-hidden="true" />
+          </button>
+          {state === 'connected' && (
+            <button
+              type="button"
+              className="ghost icon-btn"
+              aria-label={t('terminal.download')}
+              title={t('terminal.download')}
+              onClick={() => {
+                const text = serializeRef.current?.serialize();
+                if (!text) return;
+                const blob = new Blob([text], { type: 'text/plain' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `vnc-terminal-${new Date()
+                  .toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
+                a.click();
+                URL.revokeObjectURL(a.href);
+              }}
+            >
+              <Download size={14} aria-hidden="true" />
+            </button>
+          )}
+          {(state === 'error' || state === 'disconnected') && (
+            <button
+              type="button"
+              className="ghost icon-btn"
+              title={t('terminal.reconnect')}
+              aria-label={t('terminal.reconnect')}
+              onClick={() => {
+                setAuthError(false);
+                setRetryNonce((n) => n + 1);
+              }}
+            >
+              <RefreshCw size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </header>
       {findOpen && (
         <div className="term-find" role="search">
           <input
@@ -337,41 +383,20 @@ export default function TerminalPage() {
                   aria-label={t('terminal.findPrev')}
                   onClick={() => findText &&
                     searchRef.current?.findPrevious(findText)}>
-            ↑
+            <ChevronUp size={14} aria-hidden="true" />
           </button>
           <button type="button" className="ghost icon-btn"
                   aria-label={t('terminal.findNext')}
                   onClick={() => findText &&
                     searchRef.current?.findNext(findText)}>
-            ↓
+            <ChevronDown size={14} aria-hidden="true" />
           </button>
           <button type="button" className="ghost icon-btn"
                   aria-label={t('common.close')}
                   onClick={() => setFindOpen(false)}>
-            ×
+            <X size={14} aria-hidden="true" />
           </button>
         </div>
-      )}
-      {state === 'connected' && (
-        <button
-          type="button"
-          className="ghost term-download"
-          aria-label={t('terminal.download')}
-          title={t('terminal.download')}
-          onClick={() => {
-            const text = serializeRef.current?.serialize();
-            if (!text) return;
-            const blob = new Blob([text], { type: 'text/plain' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = `vnc-terminal-${new Date()
-              .toISOString().slice(0, 16).replace(/[:T]/g, '-')}.txt`;
-            a.click();
-            URL.revokeObjectURL(a.href);
-          }}
-        >
-          <Download size={14} aria-hidden="true" />
-        </button>
       )}
       <div ref={termRef} className="term-host" />
       <StepUpDialog

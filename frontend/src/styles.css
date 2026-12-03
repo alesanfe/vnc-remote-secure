@@ -526,11 +526,11 @@ button.status-cell:hover, button.status-cell[aria-expanded='true'] {
 }
 .jobs-badge:hover { color: var(--text); }
 
-/* Terminal find bar — floats under the connection pill. */
+/* Terminal find bar — floats under the toolbar's right edge. */
 .term-find {
   position: fixed;
-  top: 30px;
-  right: 50px;
+  top: 50px;
+  right: 12px;
   z-index: 100;
   display: flex;
   align-items: center;
@@ -542,7 +542,6 @@ button.status-cell:hover, button.status-cell[aria-expanded='true'] {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
 }
 .term-find input { min-width: 180px; }
-.term-download { position: fixed; top: 30px; right: 10px; z-index: 99; }
 
 /* Spinner for in-flight work (transfer queue, connect buttons). */
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -1043,8 +1042,68 @@ td button { margin-right: 0.3rem; }
 .btn-indicator.active { background: var(--ok); color: #fff; }
 
 /* Web terminal page (xterm.js) */
-.term-page { margin: 0; height: 100vh; background: #1e1e1e; }
-.term-host { width: 100vw; height: 100vh; }
+.term-page {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #1e1e1e;
+}
+/* Slim chrome above the terminal surface — status + actions live
+   here instead of floating badges that overlapped the scrollback. */
+.term-toolbar {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.term-toolbar-left,
+.term-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.term-toolbar-icon { color: var(--accent-text); flex: none; }
+.term-toolbar-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+.term-toolbar-host {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.term-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.term-status-connected { background: rgba(52, 168, 83, 0.16); color: var(--ok-text); }
+.term-status-connecting { background: rgba(230, 162, 60, 0.14); color: var(--warn-text); }
+.term-status-disconnected { background: var(--surface-2); color: var(--text-dim); }
+.term-status-error { background: rgba(224, 91, 91, 0.16); color: var(--fail-text); }
+.term-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.term-status-connected .term-dot { box-shadow: 0 0 6px var(--ok); }
+.term-host { flex: 1 1 auto; min-height: 0; width: 100%; }
 
 /* Jobs ledger: inline progress for queued/claimed/running jobs */
 .job-progress {

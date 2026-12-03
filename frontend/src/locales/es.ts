@@ -1063,6 +1063,8 @@ export const es = {
 
   // --- Terminal -------------------------------------------------------------------
   'terminal.unauthorized': 'Sesión no autorizada para el terminal.',
+  'terminal.title': 'Terminal',
+  'terminal.search': 'Buscar en el historial (Ctrl+F)',
   'terminal.reconnect': 'Reconectar',
   'terminal.find': 'Buscar en el historial (Enter: siguiente, Shift+Enter: anterior)',
   'terminal.findPrev': 'Coincidencia anterior',

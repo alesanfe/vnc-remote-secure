@@ -1016,6 +1016,8 @@ export const en: Messages = {
 
   // --- Terminal -------------------------------------------------------------------
   'terminal.unauthorized': 'Session is not authorized for the terminal.',
+  'terminal.title': 'Terminal',
+  'terminal.search': 'Search the scrollback (Ctrl+F)',
   'terminal.reconnect': 'Reconnect',
   'terminal.find': 'Search the scrollback (Enter: next, Shift+Enter: previous)',
   'terminal.findPrev': 'Previous match',
