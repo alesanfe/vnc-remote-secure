@@ -76,7 +76,11 @@ Dates are indicative and may change based on priorities and feedback.
 - ✅ Idempotency tests (run setup twice, verify no duplication)
 - ✅ ~~Bats testing framework for Bash unit tests~~ — superseded: the
   Bash stack was removed; tests are now pytest + Pester
-- 📋 CI matrix: Debian 12, Ubuntu 22.04/24.04, Raspberry Pi OS
+- ✅ CI matrix: Ubuntu 22.04/24.04 + Windows (Python 3.11–3.13),
+  Debian 12 via `debian:12` container job. Raspberry Pi OS arm64 has
+  no hosted runner — the production Pi deployment is the arm64
+  canary (adding a self-hosted runner is an infra decision, not a
+  workflow change)
 - ✅ Automated backup verification (`verify backup` decrypt + CRC,
   weekly cron)
 - ✅ Automated restore testing (`verify backup --deep` / `POST

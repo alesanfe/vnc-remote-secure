@@ -119,3 +119,46 @@ class TestRunCmdTimeout:
         res = run_cmd(["echo", "hi"], capture_output=True, text=True)
         assert res.returncode == 0
         assert res.stdout.strip() == "hi"
+
+
+class TestPortInListenState:
+    def test_malformed_hex_port_skipped(self, monkeypatch):
+        """A LISTEN row with a non-hex port field must be skipped, not
+        raise — kernel socket tables are trusted-ish, not trusted."""
+        import builtins
+        import io
+
+        from vnc_remote_secure.core.processes import port_in_listen_state
+
+        rows = (
+            "  sl  local_address rem_address   st\n"
+            "   0: 0100007F:ZZZZ 00000000:0000 0A\n"  # malformed hex → ValueError
+            "   1: 0100007F:162E 00000000:0000 0A\n"  # 0x162E = 5678 LISTEN
+        )
+        real_open = builtins.open
+
+        def fake_open(path, *a, **kw):
+            if str(path).startswith("/proc/net/tcp"):
+                return io.StringIO(rows)
+            return real_open(path, *a, **kw)
+
+        monkeypatch.setattr(builtins, "open", fake_open)
+        assert port_in_listen_state(5678) is True
+        assert port_in_listen_state(9999) is False
+
+
+class TestFreezeGc:
+    def test_freeze_gc_freezes_startup_graph(self):
+        """freeze_gc must actually move objects to the frozen set —
+        and must not leave the process frozen for other tests."""
+        import gc
+
+        from vnc_remote_secure.core.processes import freeze_gc
+
+        before = gc.get_freeze_count()
+        try:
+            freeze_gc()
+            assert gc.get_freeze_count() > before
+        finally:
+            gc.unfreeze()
+        assert gc.get_freeze_count() == before
