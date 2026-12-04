@@ -237,15 +237,9 @@ def drain_sessions() -> int:
 
     Returns the number of sessions revoked.
     """
-    from vnc_remote_secure.security.ephemeral_sessions import get_session_store, revoke_session
+    from vnc_remote_secure.security.ephemeral_sessions import revoke_all_active_sessions
 
-    store = get_session_store()
-    store._load_if_changed()
-    count = 0
-    for s in store.list_active():
-        if revoke_session(s["token_id"]):
-            count += 1
-    return count
+    return revoke_all_active_sessions()
 
 
 def maintenance_login_allowed(username: str) -> bool:

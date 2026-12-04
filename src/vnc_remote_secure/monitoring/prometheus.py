@@ -533,10 +533,9 @@ def _collect_system_metrics_uncached():
 
     # Active sessions.
     try:
-        from vnc_remote_secure.security.ephemeral_sessions import get_session_store
+        from vnc_remote_secure.security.ephemeral_sessions import count_active_sessions
 
-        sessions = get_session_store().list_active()
-        set_gauge("vnc_remote_session_active", float(len(sessions)))
+        set_gauge("vnc_remote_session_active", float(count_active_sessions()))
     except (ImportError, OSError, ValueError):
         set_gauge("vnc_remote_session_active", 0.0)
 

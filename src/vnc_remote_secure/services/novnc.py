@@ -147,12 +147,10 @@ def _build_rfb_filter(eph_tok):
         return None
     try:
         from vnc_remote_secure.security.ephemeral_sessions import (
-            get_session_store,
+            lookup_session,
         )
 
-        store = get_session_store()
-        store._load_if_changed()
-        sess = store.get(eph_tok)
+        sess = lookup_session(eph_tok)
         if sess is None:
             return None
         keyboard = sess.has_permission("desktop:keyboard", "desktop")

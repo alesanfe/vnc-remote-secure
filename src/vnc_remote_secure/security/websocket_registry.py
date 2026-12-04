@@ -452,9 +452,9 @@ def _note_session_connect(session_id: str):
     match nothing in the session store.
     """
     try:
-        from vnc_remote_secure.security.ephemeral_sessions import get_session_store
+        from vnc_remote_secure.security.ephemeral_sessions import note_session_connection
 
-        get_session_store().note_connection(session_id, connected=True)
+        note_session_connection(session_id, connected=True)
     except Exception:  # noqa: BLE001
         pass
 
@@ -462,9 +462,9 @@ def _note_session_connect(session_id: str):
 def _note_session_disconnect(session_id: str):
     """Forensic stamp: the last live socket for a session closed."""
     try:
-        from vnc_remote_secure.security.ephemeral_sessions import get_session_store
+        from vnc_remote_secure.security.ephemeral_sessions import note_session_connection
 
-        get_session_store().note_connection(session_id, connected=False)
+        note_session_connection(session_id, connected=False)
     except Exception:  # noqa: BLE001
         pass
 
@@ -586,10 +586,9 @@ def _session_expired(session_id: str) -> bool:
     """
     try:
 
-        from vnc_remote_secure.security.ephemeral_sessions import get_session_store
+        from vnc_remote_secure.security.ephemeral_sessions import session_expired
 
-        sess = get_session_store().get(session_id)
-        return sess is not None and time.time() > sess.expires_at
+        return session_expired(session_id)
     except Exception:  # noqa: BLE001 - expiry check must not kill watcher
         # Degraded-enforcement window: while the store is unreadable an
         # expired session's live sockets stay open. Log once per

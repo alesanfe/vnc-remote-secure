@@ -72,6 +72,36 @@ logger = logging.getLogger(__name__)
 _NEVER_EXPIRES = float("inf")
 _NEVER_TTL_CAP = 10 * 365 * 86400
 
+# Public contract (TD-09). Consumers import ONLY these names — the
+# goal is a narrow interface so new surfaces stop depending on store
+# internals. ``SessionStore``/``get_session_store`` are deliberately
+# excluded: the raw store is reachable only by the engine
+# infrastructure seam (``engine/infrastructure/stores.py``).
+__all__ = [
+    # Model surface re-exported for consumer convenience — the
+    # canonical home is ``ephemeral_model`` (constants + session type).
+    "ALL_PERMISSIONS",
+    "ROLES",
+    "expand_permissions",
+    "EphemeralSession",
+    "activate_ephemeral_session",
+    "check_permission",
+    "check_session_permission",
+    "consume_ephemeral_session",
+    "count_active_sessions",
+    "create_ephemeral_session",
+    "create_ephemeral_token",
+    "is_session_expired",
+    "is_session_revoked",
+    "lookup_session",
+    "note_session_connection",
+    "preview_session",
+    "revoke_all_active_sessions",
+    "revoke_session",
+    "session_expired",
+    "verify_ephemeral_token",
+]
+
 
 def create_ephemeral_token(session: EphemeralSession) -> str:
     """Create a signed token for an ephemeral session.
@@ -1165,3 +1195,62 @@ def check_session_permission(
     if _denial_reason(session, _REQUEST_DENIAL_CHECKS, client_ip, resource) is not None:
         return False
     return session.has_permission(permission, resource)
+
+
+# ---------------------------------------------------------------------------
+# Narrow store accessors — part of the public contract so callers outside
+# this module never reach for the raw SessionStore object.
+# ---------------------------------------------------------------------------
+
+
+def count_active_sessions() -> int:
+    """Number of live (non-revoked, non-expired) sessions.
+
+    Metrics surface — :mod:`monitoring.prometheus` reads this instead
+    of iterating the store itself.
+    """
+    return len(get_session_store().list_active())
+
+
+def note_session_connection(session_id: str, connected: bool) -> None:
+    """Forensic stamp: a live socket opened/closed for a session.
+
+    Thin public wrapper over the store's debounced
+    ``note_connection`` — the WebSocket registry calls this on the
+    last-connect/last-disconnect edges without holding the store.
+    """
+    get_session_store().note_connection(session_id, connected=connected)
+
+
+def session_expired(session_id: str) -> bool:
+    """True when the session id resolves and is past its expiry."""
+    sess = get_session_store().get(session_id)
+    return sess is not None and time.time() > sess.expires_at
+
+
+def lookup_session(internal_token: str) -> EphemeralSession | None:
+    """Fresh cross-process lookup for read-only session inspection.
+
+    Merges state written by other daemons before reading so callers
+    never see a stale view — services that only need the session
+    object (e.g. noVNC capability checks) use this instead of the
+    store's ``_load_if_changed``+``get`` dance.
+    """
+    store = get_session_store()
+    store._load_if_changed()
+    return store.get(internal_token)
+
+
+def revoke_all_active_sessions() -> int:
+    """Revoke every live session — the maintenance-drain kill switch.
+
+    Reloads cross-process state first so sessions created by other
+    daemons are included. Returns the number revoked.
+    """
+    store = get_session_store()
+    store._load_if_changed()
+    count = 0
+    for s in store.list_active():
+        if revoke_session(s["token_id"]):
+            count += 1
+    return count

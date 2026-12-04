@@ -12,7 +12,7 @@ unregistered or unenforced.
 
 from dataclasses import dataclass
 
-from vnc_remote_secure.security.ephemeral_sessions import (
+from vnc_remote_secure.security.ephemeral_model import (
     _PERMISSION_EXPANSION,
     ALL_PERMISSIONS,
 )

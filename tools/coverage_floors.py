@@ -45,11 +45,13 @@ FLOORS = {
     "core/processes.py": 0.95,
     "core/deferred_lifecycle.py": 0.96,
     "security/http_client.py": 0.84,
-    # service_manager re-baselined to 0.56 (measured 57.6%, 2026-12):
-    # the module grew orchestration paths that only integration tests
-    # with real daemons can cover — floor restored to just under the
-    # last measured value so the ratchet keeps biting. TD-13.
-    "core/service_manager.py": 0.56,
+    # service_manager at 0.83 (measured 85%, 2026-12): orchestration
+    # paths (spawn/adoption/systemctl fallback/locked start-restart)
+    # now covered by mocked-process tests in
+    # test_service_manager_orchestration.py — the gap that forced the
+    # 0.56 re-baseline is closed. Remaining misses are platform edges
+    # and watchdog alert tails. TD-13.
+    "core/service_manager.py": 0.83,
     "services/terminal.py": 0.59,
     "services/ws_adapter.py": 0.83,
     "backend/handlers/common.py": 0.93,
