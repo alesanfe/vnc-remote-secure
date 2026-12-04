@@ -513,3 +513,16 @@ addressed in future work but are tracked here for transparency.
   profiles. The full CONFIRMED/COVERED/PARTIAL/LIMITATION matrix —
   including the residuals a third-party auditor will still flag —
   lives in `docs/security/pre-audit-verification.md`.
+
+## Deployment on this host (Pi)
+
+Daemons run under a host-specific **systemd unit** —
+`/etc/systemd/system/vnc-remote.service` (system.slice,
+`User=alesanfe`, `ExecStart=./vnc-remote service --run`,
+`Restart=always`, `CPUWeight=200`, `MemoryMin=192M`). systemd is the
+watchdog; the former `*/5` cron self-heal line is commented in the
+crontab as a documented fallback. Do NOT run `vnc-remote start`
+from a different context to "fix" anything — check
+`systemctl status vnc-remote.service` and `journalctl -u vnc-remote`
+first; manual starts outside the unit place daemons in transient
+session cgroups without the resource guarantees.

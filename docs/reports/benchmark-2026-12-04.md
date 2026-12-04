@@ -118,6 +118,45 @@ manager runs unprivileged), `mlock` the landing working set (needs
 `CAP_IPC_LOCK`), or reduce host memory pressure further so the
 daemons are not evicted between requests.
 
+## Resolution: daemons moved under systemd with resource guarantees
+
+Evaluation found the packaged unit unusable here (it targets
+`/opt` installs with a dedicated user; this host develops in the
+repo), so a host-specific **system unit** was installed —
+`/etc/systemd/system/vnc-remote.service`, `Type=simple` running
+`./vnc-remote service --run` (the foreground supervisor watchdog)
+as `User=alesanfe` with:
+
+- `CPUWeight=200` — unit competes in `system.slice` directly against
+  `docker.service`'s subtree; daemons can no longer be starved by
+  container bursts (only possible because the unit lives in
+  `system.slice`; a user unit would only share vs other user procs).
+- `MemoryMin=192M` — the ~150 MB daemon working set is protected
+  from reclaim → no more zram eviction/page-in storms.
+- `Restart=always` + `KillSignal=SIGINT` (supervisor's clean
+  child-stop path) — **systemd replaces the `*/5` cron watchdog**
+  (crontab line commented, documented as fallback).
+- All daemon PIDs verified inside
+  `/system.slice/vnc-remote.service` cgroup (they previously
+  drifted into transient session scopes — `session-XXXX.scope` —
+  depending on who last ran `vnc-remote start`).
+
+### Final verification (same tool, live, host loaded)
+
+| Endpoint | p95 before fix | p95 after unit |
+|---|---|---|
+| `/api/v1/me` | 1025 ms | **16.3 ms** |
+| `/api/v1/status` | 864 ms | **124.9 ms** |
+| `/api/v1/services` | 699 ms | **50.1 ms** |
+| `/api/v1/sessions` | 1006 ms | **15.1 ms** |
+| `/api/v1/health` | 1059 ms | **217.7 ms** |
+
+Zero ~1 s stalls observed; every endpoint inside SLO. The residual
+tail was eliminated by cgroup resource guarantees, not by faster
+handlers — the mechanism matched the diagnosis (runqueue waves +
+eviction), so protecting CPU share + memory residency was the
+correct fix.
+
 ## Observations
 
 - `health/live` hits its per-IP rate limit after ~60 rapid requests —
