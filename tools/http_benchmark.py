@@ -16,9 +16,13 @@ Exit 0 when every measured p95 stays under its budget; 1 otherwise.
 """
 
 import argparse
+import base64
+import hashlib
+import hmac
 import http.client
 import json
 import statistics
+import struct
 import sys
 import threading
 import time
@@ -34,16 +38,80 @@ SLOS = {
     "novnc_root": ("http://127.0.0.1:6080/", 500.0, {200, 401}),
 }
 
+# Authenticated reads — measured only with --auth (needs .env with
+# LANDING_PASSWORD + TOTP_SECRET). Same 500 ms SLO as public reads.
+AUTHED_SLOS = {
+    "api_me": ("/api/v1/me", 500.0),
+    "api_status": ("/api/v1/status", 500.0),
+    "api_services": ("/api/v1/services", 500.0),
+    "api_sessions": ("/api/v1/sessions", 500.0),
+    "api_health": ("/api/v1/health", 500.0),
+}
 
-def _request(url: str, timeout: float = 10.0) -> tuple[int, float]:
+API_BASE = "http://127.0.0.1:8000"
+
+
+def _env_value(path: str, key: str) -> str | None:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if line.startswith(key + "="):
+                    return line.split("=", 1)[1].strip().strip("'\"")
+    except OSError:
+        return None
+    return None
+
+
+def _totp(secret_b32: str) -> str:
+    key = base64.b32decode(secret_b32.strip().replace(" ", ""))
+    counter = int(time.time() // 30)
+    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    off = digest[-1] & 0x0F
+    code = (struct.unpack(">I", digest[off : off + 4])[0] & 0x7FFFFFFF) % 1_000_000
+    return f"{code:06d}"
+
+
+def _login(env_path: str) -> str | None:
+    """POST /api/v1/auth/login as admin; returns the vnc_op cookie."""
+    password = _env_value(env_path, "LANDING_PASSWORD")
+    secret = _env_value(env_path, "TOTP_SECRET")
+    if not password:
+        return None
+    payload = {"username": "admin", "password": password}
+    if secret:
+        payload["totp"] = _totp(secret)
+    body = json.dumps(payload).encode()
+    conn = http.client.HTTPConnection("127.0.0.1", 8000, timeout=10)
+    try:
+        conn.request(
+            "POST", "/api/v1/auth/login", body,
+            {"Content-Type": "application/json"},
+        )
+        resp = conn.getresponse()
+        resp.read()
+        if resp.status != 200:
+            return None
+        for hdr, val in resp.getheaders():
+            if hdr.lower() == "set-cookie" and val.startswith("vnc_op="):
+                return val.split(";", 1)[0]
+    finally:
+        conn.close()
+    return None
+
+
+def _request(url: str, timeout: float = 10.0, cookie: str | None = None) -> tuple[int, float]:
     """One HTTP GET; returns (status, elapsed_ms)."""
     path = "/" + url.split("/", 3)[3] if url.count("/") >= 3 else "/"
     hostport = url.split("/")[2]
     host, _, port = hostport.partition(":")
     conn = http.client.HTTPConnection(host, int(port or 80), timeout=timeout)
+    headers = {"Connection": "close"}
+    if cookie:
+        headers["Cookie"] = cookie
     t0 = time.perf_counter()
     try:
-        conn.request("GET", path, headers={"Connection": "close"})
+        conn.request("GET", path, headers=headers)
         resp = conn.getresponse()
         resp.read()
         return resp.status, (time.perf_counter() - t0) * 1000.0
@@ -56,11 +124,13 @@ def _pct(values, q):
     return s[min(len(s) - 1, max(0, round((q / 100.0) * (len(s) - 1))))]
 
 
-def _bench(url: str, n: int) -> dict:
+def _bench(url: str, n: int, cookie: str | None = None, delay: float = 0.0) -> dict:
     lat, codes = [], {}
-    for _ in range(n):
+    for i in range(n):
+        if delay and i:
+            time.sleep(delay)
         try:
-            status, ms = _request(url)
+            status, ms = _request(url, cookie=cookie)
         except OSError:
             status, ms = -1, 0.0
         lat.append(ms)
@@ -119,6 +189,13 @@ def main() -> int:
                     help="per worker in the load pass")
     ap.add_argument("--load-target", default="landing_root",
                     choices=list(SLOS))
+    ap.add_argument("--auth", action="store_true",
+                    help="also measure authed /api/v1 reads (needs .env)")
+    ap.add_argument("--auth-delay", type=float, default=1.0,
+                    help="seconds between authed requests — the API rate "
+                    "limiter is 120/min per IP; pacing keeps every "
+                    "request on the real handler path")
+    ap.add_argument("--env-file", default=".env")
     args = ap.parse_args()
 
     results = {"sequential": {}, "load": {}}
@@ -133,6 +210,26 @@ def main() -> int:
             f"{name:14s} {r['p50']:7.1f} {r['p95']:7.1f} {r['p99']:7.1f} "
             f"codes={r['codes']} budget_p95<{budget} -> {'OK' if r['ok'] else 'FAIL'}"
         )
+
+    if args.auth:
+        cookie = _login(args.env_file)
+        if not cookie:
+            print("auth login FAILED — skipping authed section")
+            failed = True
+        else:
+            results["authed"] = {}
+            for name, (path, budget) in AUTHED_SLOS.items():
+                r = _bench(API_BASE + path, args.requests, cookie=cookie,
+                           delay=args.auth_delay)
+                r["budget_p95"] = budget
+                r["ok"] = bool(r["codes"].get(200)) and r["p95"] <= budget
+                results["authed"][name] = r
+                failed |= not r["ok"]
+                print(
+                    f"{name:14s} {r['p50']:7.1f} {r['p95']:7.1f} {r['p99']:7.1f} "
+                    f"codes={r['codes']} budget_p95<{budget} -> "
+                    f"{'OK' if r['ok'] else 'FAIL'}"
+                )
 
     url, load_budget, load_ok_codes = SLOS[args.load_target]
     results["load"] = _load(url, args.concurrency, args.load_requests)

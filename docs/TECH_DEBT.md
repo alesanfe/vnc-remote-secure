@@ -24,6 +24,7 @@ paid down, being accepted with a rationale, or scheduled.
 | ~~TD-16~~ | ops | Drills defined in `runbook/drills.md` but never executed | plan ahead of practice | RTO/RPO unmeasured; runbooks unproven | **RESOLVED (first drill)** — D2 restore-single-config executed on prod 2026-11-27, pass, evidence `docs/reports/drill-2026-11-27.md`; D1/D10 need a scratch host | done |
 | TD-17 | security | No independent security review | single maintainer | blind spots in auth/crypto-adjacent code | **BLOCKED-external** — automation is green (bandit 0 findings, SAST/SCA gated in CI); scope doc ready at `docs/security/external-review-scope.md` — needs a human reviewer | before A+ claim |
 | ~~TD-18~~ | process | DORA metrics absent | not instrumented | process decay invisible | **RESOLVED** — `tools/dora_metrics.py` computes deploy-freq/lead-time/CFR/MTTR from git history (`--json` for automation); run quarterly per release cadence | done |
+| TD-19 | perf | `GET /api/v1/sessions` + `/api/v1/health` exceed p95<500ms SLO on Pi (measured 924/1060ms) | latency never measured e2e before | operator SPA feels sluggish under load; SLO violated in production | **OPEN** — reproduced by `tools/http_benchmark.py --auth` (`benchmark-2026-12-04.md`); likely `read_models.health()` per-service probes + shared_state lock contention; fix: bounded cache or probe fan-out | next perf pass |
 
 ## Detection — `make debt-audit`
 

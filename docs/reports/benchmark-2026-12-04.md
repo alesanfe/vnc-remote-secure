@@ -29,6 +29,38 @@ actually constrains.
 p95 = 21.9 ms, p99 = 27.7 ms, **0 errors**. Under 10-way concurrency
 the p95 stays 23× under the SLO.
 
+## Authenticated `/api/v1/*` reads (--auth, admin session + cookie)
+
+50 requests per endpoint at 1 req/s pacing (the API limiter is
+120 req/min per IP — unpaced runs measure the 429 path, not the
+handler):
+
+| Endpoint | p50 | p95 | p99 | Budget p95 | Verdict |
+|---|---|---|---|---|---|
+| `/api/v1/me` | 7.9 ms | 15.2 ms | 41.5 ms | <500 ms | OK (33×) |
+| `/api/v1/status` | 119.3 ms | 169.3 ms | 364.5 ms | <500 ms | OK (2.9×) |
+| `/api/v1/services` | 9.9 ms | 457.0 ms | 839.5 ms | <500 ms | OK (1.1×) — thin margin |
+| `/api/v1/sessions` | 8.0 ms | **924.3 ms** | 1302.7 ms | <500 ms | **FAIL (1.8× over)** |
+| `/api/v1/health` | 121.6 ms | **1059.7 ms** | 1601.2 ms | <500 ms | **FAIL (2.1× over)** |
+
+### Finding: two real SLO violations
+
+`/sessions` and `/health` exceed the 500 ms SLO on the production Pi.
+Both show the same pattern: a fast p50 (8–120 ms) with a p95~1 s —
+periodic slow paths, not steady cost. Suspects:
+
+- `read_models.health()` aggregates probes over every daemon —
+  the tail is likely per-service subprocess/socket checks.
+- `list_share_links` scans shared_state; concurrent writers from the
+  other daemons can block on the SQLite lock (busy_timeout 10 s).
+- `VRS_API_RATE_LIMIT_DISABLED` is NOT the cause — all authed
+  requests returned 200 (limiter had headroom at 1 req/s pacing).
+
+**Action**: profile `read_models.health()` and the sessions read
+path; a bounded cache (e.g. 5 s TTL on the health rollup) or async
+probe fan-out would recover the SLO. Tracked as the next perf item —
+the benchmark now reproduces it on demand.
+
 ## Observations
 
 - `health/live` hits its per-IP rate limit after ~60 rapid requests —
@@ -43,14 +75,13 @@ the p95 stays 23× under the SLO.
 
 ```bash
 python3 tools/http_benchmark.py [--requests 150] [--concurrency 10]
+python3 tools/http_benchmark.py --auth   # + authed /api/v1 reads
+                                         # (reads .env, admin login)
 # exit 1 if any measured p95 exceeds its budget
 ```
 
 ## Not measured here (deferred)
 
-- `/api/v1/*` authenticated reads — need an operator token; SLO still
-  applies but unverified end-to-end (measured components: ASGI ~1 ms +
-  session.validate 0.08 ms + handler).
 - WebSocket session throughput (VNC/terminal) — RFB proxy bandwidth,
   not covered by HTTP latency.
 - 24 h soak — flagged in posture-assessment; run when a change
