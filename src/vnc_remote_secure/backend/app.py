@@ -261,6 +261,9 @@ def main() -> None:
         kwargs = {"ssl_certfile": cfg["ssl_cert"], "ssl_keyfile": cfg["ssl_key"]}
     logger.info("Landing portal running on %s:%s", cfg["landing_host"], cfg["landing_port"])
     logger.info("URL: %s://127.0.0.1:%s", "https" if ssl_ctx else "http", cfg["landing_port"])
+    from vnc_remote_secure.core.processes import freeze_gc
+
+    freeze_gc()
     uvicorn.run(
         "vnc_remote_secure.backend.app:create_app",
         factory=True,

@@ -101,3 +101,19 @@ def run_cmd(cmd, timeout=30, check=False, **kwargs):
             out = out.decode(enc, "replace") if isinstance(out, bytes) else out
             err = err.decode(enc, "replace") if isinstance(err, bytes) else err
         return subprocess.CompletedProcess(cmd, returncode=-1, stdout=out, stderr=err)
+
+
+def freeze_gc():
+    """Move the startup object graph out of GC tracking.
+
+    A long-running daemon allocates most of its objects during imports
+    and app construction, then serves for hours on a mostly-stable
+    heap. Freezing those objects keeps every later gen-2 collection
+    from re-scanning them (Python's default gen-2 threshold makes full
+    collections frequent on a loaded Pi). Call once, right before the
+    server starts accepting traffic.
+    """
+    import gc
+
+    gc.collect()
+    gc.freeze()

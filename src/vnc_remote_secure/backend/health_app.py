@@ -347,6 +347,9 @@ def main() -> None:
             "ssl_keyfile": os.environ.get("SSL_KEY"),
         }
     logger.info("Health app starting on %s:%s (%s)", host, port, "https" if ssl_ctx else "http")
+    from vnc_remote_secure.core.processes import freeze_gc
+
+    freeze_gc()
     uvicorn.run(
         create_health_app(),
         host=host,

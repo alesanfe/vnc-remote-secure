@@ -368,6 +368,9 @@ class GamepadServer:
                 "ssl_keyfile": os.environ.get("SSL_KEY"),
             }
         logger.info("Server running. Press Ctrl+C to stop.")
+        from vnc_remote_secure.core.processes import freeze_gc
+
+        freeze_gc()
         uvicorn.run(
             make_ws_app(self.handle_client),
             host=self.host,

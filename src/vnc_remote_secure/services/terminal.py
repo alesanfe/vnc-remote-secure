@@ -1127,6 +1127,9 @@ def main():
     logger.info("Auth: %s:***", _config()["ttyd_username"])
     logger.info("Shell: %s", _config()["webterm_shell"])
 
+    from vnc_remote_secure.core.processes import freeze_gc
+
+    freeze_gc()
     uvicorn.run(
         make_app(),
         host=_config()["ttyd_host"],

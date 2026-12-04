@@ -55,6 +55,12 @@ from vnc_remote_secure.core.constants import (
 # a dead peer is reaped instead of pinning a task + upstream socket.
 _RELAY_IDLE_TIMEOUT = 300
 
+# The vendored noVNC bundle is not content-fingerprinted, so let the
+# browser reuse it for an hour and revalidate after (FileResponse's
+# ETag/Last-Modified keep that check cheap — a 304 costs no body). The
+# credential-carrying webutil.js is served separately with no-store.
+_STATIC_CACHE_HEADERS = {"Cache-Control": "public, max-age=3600"}
+
 
 class _RfbFilterError(Exception):
     """A restricted ephemeral session's RFB filter could not be built."""
@@ -611,11 +617,17 @@ def make_app(novnc_dir: str | None = None):
                 if hit and hit[0] == "file":
                     if path == "":
                         return RedirectResponse(f"/{cand}")
-                    return FileResponse(hit[1])
+                    return FileResponse(hit[1], headers=_STATIC_CACHE_HEADERS)
             return JSONResponse({"error": "not found"}, status_code=404)
         if webutil_patched is not None and target == webutil_path:
-            return Response(webutil_patched, media_type="application/javascript")
-        return FileResponse(target)
+            # The patched script carries the injected RFB password —
+            # it must never land in a shared or browser cache.
+            return Response(
+                webutil_patched,
+                media_type="application/javascript",
+                headers={"Cache-Control": "no-store"},
+            )
+        return FileResponse(target, headers=_STATIC_CACHE_HEADERS)
 
     return app
 
@@ -675,6 +687,9 @@ def main():
     else:
         scheme = "http"
     logger.info("noVNC web server running on %s://%s:%s (auth: enabled)", scheme, host, port)
+    from vnc_remote_secure.core.processes import freeze_gc
+
+    freeze_gc()
     uvicorn.run(
         make_app(novnc_dir),
         host=host,

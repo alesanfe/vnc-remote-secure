@@ -80,6 +80,9 @@ if __name__ == "__main__":
     )
     import uvicorn
 
+    from vnc_remote_secure.core.processes import freeze_gc
+
+    freeze_gc()
     uvicorn.run(
         create_app(),
         host=args.host,

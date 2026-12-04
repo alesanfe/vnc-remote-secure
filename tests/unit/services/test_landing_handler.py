@@ -598,3 +598,32 @@ def test_post_transfer_encoding_rejected(server):
         headers={**_auth_headers(), "Transfer-Encoding": "chunked"},
     )
     assert status == 400
+
+
+def test_spa_shell_never_cached(server):
+    """index.html names the hashed assets — a stale copy would pin an
+    old deploy, so it must always revalidate."""
+    status, headers, _ = _req(server, "/")
+    assert status == 200
+    assert headers.get("Cache-Control") == "no-store"
+
+
+def test_fingerprinted_assets_cached_immutable(server):
+    """Vite assets/<name>-<hash>.* are immutable: cache them for a
+    year so repeat SPA loads never re-hit the SD card."""
+    from vnc_remote_secure.backend import context
+
+    assets_dir = os.path.join(context._ADMIN_DIR, "assets")
+    assets = [f for f in os.listdir(assets_dir) if f.endswith((".js", ".css"))]
+    assert assets, "built SPA bundle missing — run npm run build"
+    status, headers, body = _req(server, f"/admin/assets/{assets[0]}")
+    assert status == 200
+    assert headers.get("Cache-Control") == "public, max-age=31536000, immutable"
+    assert len(body) > 0
+
+
+def test_spa_client_route_also_no_store(server):
+    """Client-side routes fall back to the shell — same no-store rule."""
+    status, headers, _ = _req(server, "/admin")
+    assert status == 200
+    assert headers.get("Cache-Control") == "no-store"

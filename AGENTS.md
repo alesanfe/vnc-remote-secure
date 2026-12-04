@@ -336,6 +336,7 @@ reimplementing it:
 | .env parsing | `python-dotenv` (`dotenv_values`) — the project layer adds the `$(…)`/backtick skip (shell `source` safety) and `_DEFAULT_INJECTED` precedence tracking | `core/config.py::_parse_env_file` (canonical; also used by `config_inspector` and the generated-credentials readers) |
 | Cross-process lock | `filelock` (flock/msvcrt byte-0, non-blocking acquire) | `core/service_manager.py::_GlobalLock` |
 | Backup compression | `zstandard` — writes `.tar.zst`; restore sniffs magic bytes so legacy `.tar.gz` still restores | `core/backup.py::_write_backup_tar`/`_decompress_to_tar` |
+| ASGI accelerators | `uvloop` (POSIX only) + `httptools` — uvicorn auto-selects them under `loop="auto"`/`http="auto"`; Windows keeps stock asyncio | all `uvicorn.run` call sites |
 
 Do NOT introduce parallel systems: no Django/Flask-Security, no JWT
 web sessions (HMAC cookies are canonical), no second rate-limit or

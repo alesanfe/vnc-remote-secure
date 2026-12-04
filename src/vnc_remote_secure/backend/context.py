@@ -594,6 +594,16 @@ class PortalContext:
                 "frame-src 'self'; "
                 "frame-ancestors 'none'",
             )
+        elif rel.startswith("assets/"):
+            # Vite fingerprinted the filename — the content can never
+            # change under this URL, so let the browser cache it
+            # forever. Index.html stays no-store, so a redeploy ships a
+            # new index pointing at the new hashed files.
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+        else:
+            # Non-fingerprinted statics (favicon, etc.) — revalidate
+            # hourly so updates still propagate reasonably fast.
+            self.send_header("Cache-Control", "public, max-age=3600")
         self.end_headers()
         self.wfile.write(body)
 
