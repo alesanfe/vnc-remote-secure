@@ -160,6 +160,55 @@ def test_write_file_chunk_aggregate_cap(share, monkeypatch):
         files.write_file_chunk("agg.bin", b"BBBBB", "op", offset=4)
 
 
+# --- Stale-upload sweeper ------------------------------------------------------
+
+
+def test_sweep_reaps_old_part_keeps_fresh(share):
+    stale = share / ".upload-old.bin.part"
+    fresh = share / ".upload-new.bin.part"
+    stale.write_bytes(b"xxxx")
+    fresh.write_bytes(b"yy")
+    old = files.time.time() - 90000  # past the 24h TTL
+    os.utime(stale, (old, old))
+    assert files.sweep_stale_uploads() == 1
+    assert not stale.exists() and fresh.exists()
+
+
+def test_sweep_ignores_non_staging_names(share):
+    keep = share / "normal.part"
+    keep.write_bytes(b"x")
+    (share / ".hidden").write_bytes(b"x")
+    assert files.sweep_stale_uploads() == 0
+    assert keep.exists()
+
+
+def test_sweep_reaches_nested_dirs(share):
+    (share / "sub").mkdir()
+    p = share / "sub" / ".upload-n.part"
+    p.write_bytes(b"x")
+    old = files.time.time() - 90000
+    os.utime(p, (old, old))
+    assert files.sweep_stale_uploads() == 1
+    assert not p.exists()
+
+
+def test_maybe_sweep_throttles(share, monkeypatch):
+    calls = []
+    monkeypatch.setattr(files, "sweep_stale_uploads", lambda *a, **k: calls.append(1) or 0)
+    monkeypatch.setattr(files, "_last_sweep", 0.0)
+    files._maybe_sweep()
+    files._maybe_sweep()  # inside the interval — skipped
+    assert len(calls) == 1
+
+
+def test_list_dir_triggers_throttled_sweep(share, monkeypatch):
+    calls = []
+    monkeypatch.setattr(files, "sweep_stale_uploads", lambda *a, **k: calls.append(1) or 0)
+    monkeypatch.setattr(files, "_last_sweep", 0.0)
+    files.list_dir("", "op")
+    assert calls == [1]
+
+
 # --- Upload --------------------------------------------------------------------
 
 

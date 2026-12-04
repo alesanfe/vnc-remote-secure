@@ -22,6 +22,7 @@ Security invariants:
 from __future__ import annotations
 
 import contextlib
+import logging
 import os
 import shutil
 import tempfile
@@ -34,6 +35,8 @@ from vnc_remote_secure.engine.infrastructure import stores
 # Single-file caps. Uploads arrive as base64 JSON (33% inflation), so
 # the wire limit is set on the decoded payload here and on the request
 # body at the transport layer.
+logger = logging.getLogger(__name__)
+
 MAX_FILE_BYTES = 32 * 1024 * 1024  # 32 MiB per request (chunk or whole file)
 # Aggregate cap for chunked transfers — 16x the per-request cap so
 # large files move in bounded slices instead of one giant body.
@@ -103,8 +106,57 @@ def _rel_for(abs_path: str) -> str:
     return os.path.relpath(abs_path, root()).replace(os.sep, "/")
 
 
+# Abandoned chunked-upload staging (``.upload-*.part``) is reaped by
+# age — measured on mtime, so an upload merely progressing slowly
+# (last append < TTL ago) is never swept mid-flight. The sweep runs
+# lazily off list_dir at most once per _SWEEP_MIN_INTERVAL.
+UPLOAD_PART_TTL_S = 24 * 3600
+_SWEEP_MIN_INTERVAL = 3600
+_last_sweep = 0.0
+
+
+def sweep_stale_uploads(max_age_s: float = UPLOAD_PART_TTL_S) -> int:
+    """Delete ``.upload-*.part`` staging files older than *max_age_s*.
+
+    Returns the number reaped. Idempotent and multi-process safe —
+    unlink failures (a racing finalize or sweeper) are swallowed.
+    A user's real file matching the ``.upload-*.part`` prefix would
+    be swept too; the prefix is the reserved namespace.
+    """
+    reaped = 0
+    cutoff = time.time() - max_age_s
+    for dirpath, _dirs, filenames in os.walk(root()):
+        for name in filenames:
+            if not (name.startswith(".upload-") and name.endswith(".part")):
+                continue
+            p = os.path.join(dirpath, name)
+            try:
+                if os.stat(p).st_mtime < cutoff:
+                    os.unlink(p)
+                    reaped += 1
+            except OSError:
+                continue
+    if reaped:
+        logger.info("Swept %d stale .part upload(s)", reaped)
+    return reaped
+
+
+def _maybe_sweep() -> None:
+    """Throttle the staging sweep to once per interval per process."""
+    global _last_sweep
+    now = time.time()
+    if now - _last_sweep < _SWEEP_MIN_INTERVAL:
+        return
+    _last_sweep = now
+    try:
+        sweep_stale_uploads()
+    except Exception:  # noqa: BLE001 - a janitor must never break listing
+        logger.debug("stale-upload sweep failed", exc_info=True)
+
+
 def list_dir(rel: str | None, actor: str) -> dict:
     """List one directory. Returns ``{'path', 'entries', 'truncated'}``."""
+    _maybe_sweep()
     target = _resolve(rel)
     if not os.path.isdir(target):
         raise ValueError("not a directory")

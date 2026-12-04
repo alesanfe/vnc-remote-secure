@@ -36,10 +36,10 @@ verified against source, not assumed.
    `.upload-*.part` files in the share root are visible to list_dir
    (dot-prefixed but not filtered). Guests with `file_transfer` see
    partial uploads — cosmetic, not a leak of other sessions' data
-   (same share root by design). A stale `.part` is abandoned disk
-   usage; no sweeper exists today — **recommend** a janitor pass in
-   the periodic cleanup (TTL on `.part` files, e.g. 24 h).
-   *Tracking: open follow-up in TECH_DEBT if desired.*
+   (same share root by design). **CLOSED same-day**: `files.py` now
+   sweeps `.upload-*.part` older than 24 h (by mtime — in-flight
+   uploads are never reaped), triggered lazily off `list_dir` at most
+   once per hour.
 3. **`sid=""` grant binding** — a grant minted while session
    resolution failed binds to `''` and only matches `''` at consume.
    Correct fail-closed reading, but it means a transport regression
