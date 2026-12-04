@@ -171,7 +171,8 @@ def audit_internal_listeners(config: dict) -> list:
     # the port TigerVNC actually bound.
     ports = _service_port_map(config)
     strict = {"vnc": ports.get("vnc"), "websockify": ports.get("websockify")}
-    backend_ports = {p for s, p in ports.items() if s not in strict and p}
+    # nginx is the legitimate public entry — its port is not a "backend".
+    backend_ports = {p for s, p in ports.items() if s not in strict and s != "nginx" and p}
     for addr, port in listeners:
         if _is_loopback_addr(addr):
             continue

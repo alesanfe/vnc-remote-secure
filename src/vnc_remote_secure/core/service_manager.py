@@ -780,6 +780,8 @@ def stop_all(force: bool = False) -> dict:
             pid = _read_pid(service)
             if pid:
                 results[service] = _kill_pid(pid, service=service, force=force)
+                if service == "vnc":
+                    _sweep_vnc_desktop_processes()
                 _audit_lifecycle(
                     "service_stop" if results[service] else "service_stop_failed", service, pid
                 )
@@ -820,6 +822,8 @@ def restart_all(config: dict | None = None) -> dict:
             pid = _read_pid(service)
             if pid:
                 stopped = _kill_pid(pid, service=service)
+                if service == "vnc":
+                    _sweep_vnc_desktop_processes()
                 _audit_lifecycle("service_stop" if stopped else "service_stop_failed", service, pid)
                 _clear_pid(service)
         _cleanup_temp_user()
@@ -1167,6 +1171,40 @@ def _sweep_stale_temp_user() -> None:
             logger.info("Swept stale temp user %s left by a crashed run", temp_user)
     except Exception as e:  # noqa: BLE001
         logger.debug("Stale temp-user sweep failed for %s: %s", temp_user, e)
+
+
+def _sweep_vnc_desktop_processes() -> None:
+    """Kill every leftover process of the VNC desktop session user.
+
+    ``tigervncserver -fg`` spawns the LXDE session (lxsession →
+    openbox/panel/gvfs/dbus/ssh-agent…); its descendants reparent to
+    PID 1 across several process groups, so killing the tracked wrapper
+    leaves the whole session tree orphaned — inside our cgroup under
+    systemd, where daemons ignore SIGINT and every stop ate the full
+    TimeoutStopSec (plus leaked ssh-agents accumulating per restart).
+
+    Runs as the desktop user itself via the same ``sudo -u`` privilege
+    the spawn path already holds: ``kill -TERM -1`` delivers to every
+    process owned by the user in one atomic sweep (the /bin/sh running
+    it is killed too — expected; callers treat the result as
+    best-effort).
+    """
+    if is_windows():
+        return
+    desktop_user = os.environ.get("VNC_DESKTOP_USER", "").strip()
+    if not desktop_user:
+        return
+    try:
+        import subprocess
+
+        subprocess.run(
+            ["sudo", "-n", "-u", desktop_user, "/bin/sh", "-c", "kill -TERM -1"],
+            capture_output=True,
+            timeout=10,
+            check=False,
+        )
+    except Exception as e:  # noqa: BLE001 - sweep must never break stop
+        logger.debug("vnc-desktop session sweep failed: %s", e, exc_info=True)
 
 
 def _cleanup_temp_user() -> None:

@@ -829,6 +829,9 @@ def _check_public_listeners(checks, config):
     hardened = get_profile() in ("public-hardened", "private-overlay")
     ws_port = ports.get("websockify")
     rfb_port = ports.get("vnc")
+    # The nginx port is the legitimate public entry — it must not
+    # count as a "backend port" or the check flags its own gateway.
+    backend_ports = {p for s, p in ports.items() if s != "nginx" and p}
     public = []
     rfb_public = False
     for addr, port in listeners:
@@ -849,7 +852,7 @@ def _check_public_listeners(checks, config):
         if port == rfb_port:
             rfb_public = addr
             continue
-        if port in set(ports.values()):
+        if port in backend_ports:
             public.append(f"{addr}:{port}")
     if rfb_public and (nginx or hardened):
         _fail(
