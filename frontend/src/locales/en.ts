@@ -370,6 +370,9 @@ export const en: Messages = {
   'overview.services': 'Services',
   'overview.services.error': 'Could not load the service list.',
   'overview.lanAccess': 'LAN access',
+  'overview.audioCapture.live': 'Capturing audio',
+  'overview.audioCapture.idle': 'Audio idle',
+  'overview.audioCapture.title': 'Whether the audio service is capturing the host (live stream) or merely listening',
   'overview.dialog.stopTitle': 'Stop all services',
   'overview.dialog.restartTitle': 'Restart all services',
   'overview.dialog.stop': 'Stop',
@@ -783,6 +786,7 @@ export const en: Messages = {
     'validation, profile diff and migration.',
   'config.profile': 'Profile',
   'config.profile.live': 'Live environment',
+  'config.profile.activeMark': '(active profile)',
   'config.filter': 'Filter variables',
   'config.vars': '{{count}} variables',
   'config.loadError': 'Could not load configuration.',
@@ -1448,6 +1452,7 @@ export const en: Messages = {
     'previous permissions.',
   'deletedOps.stepup.restore': 'restoring operator {{name}}',
   'deletedOps.restoreFailed': 'Could not restore the operator.',
+  'deletedOps.loadError': 'Could not load the deleted operators list.',
 
   // --- DataTable / bits -----------------------------------------------------------
   'table.errorText': 'Failed to load data.',

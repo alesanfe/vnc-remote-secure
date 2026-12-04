@@ -250,14 +250,10 @@ export const api = {
       as an <a href> target (the cookie travels with the request). */
   filesDownloadUrl: (path: string) =>
     `/api/v1/files/download?path=${encodeURIComponent(path)}`,
-  /** Desktop capture - MeshCentral 'Take screenshot'/recording
-      parity: PNG snapshot of the host framebuffer (same-origin href;
-      the operator cookie travels) and .vrsrec session recordings.
-      admin:* only - recording delete is a bound step-up grant. */
-  desktopScreenshotUrl: () => '/api/v1/desktop/screenshot',
-  /** Fetch the screenshot as a Blob — unlike an <a download>, an HTTP
+  /** Desktop capture — MeshCentral 'Take screenshot' parity: PNG
+      snapshot of the host framebuffer, fetched as a Blob so an HTTP
       error surfaces as ApiError instead of a JSON file saved as
-      screenshot.png. */
+      screenshot.png. admin:* only. */
   desktopScreenshot: async (): Promise<Blob> => {
     const res = await fetch('/api/v1/desktop/screenshot',
       { credentials: 'same-origin' });
@@ -400,6 +396,10 @@ export const api = {
   configDiff: (a: string, b: string) =>
     request<ConfigDiffResult>(
       `config/diff?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`),
+  /** `vnc-remote config profiles` (admin_config) — the declared
+      profile catalog, so the UI never hardcodes profile names. */
+  configProfiles: () =>
+    request<{ profiles: ConfigProfile[] }>('config/profiles'),
   /** `vnc-remote config migrate [--dry-run]` (admin_config + step-up). */
   configMigrate: (dryRun = true) =>
     request<ConfigMigrateResult>(
@@ -606,6 +606,7 @@ export interface FileListResult {
   max_list_entries?: number;
 }
 export type ConfigVar = components['schemas']['ConfigEntry'];
+export type ConfigProfile = components['schemas']['ConfigProfile'];
 export type BackupItem = components['schemas']['BackupSummary'];
 export type OperatorUser = components['schemas']['OperatorSummary'];
 export type SessionCreateRequest =

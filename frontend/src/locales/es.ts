@@ -373,6 +373,9 @@ export const es = {
   'overview.services': 'Servicios',
   'overview.services.error': 'No se pudo cargar la lista de servicios.',
   'overview.lanAccess': 'Acceso LAN',
+  'overview.audioCapture.live': 'Capturando audio',
+  'overview.audioCapture.idle': 'Audio inactivo',
+  'overview.audioCapture.title': 'Indica si el servicio de audio está capturando el servidor (stream en vivo) o solo escuchando',
   'overview.dialog.stopTitle': 'Parar todos los servicios',
   'overview.dialog.restartTitle': 'Reiniciar todos los servicios',
   'overview.dialog.stop': 'Parar',
@@ -830,6 +833,7 @@ export const es = {
   'config.vars': '{{count}} variables',
   'config.profile': 'Perfil',
   'config.profile.live': 'Entorno actual',
+  'config.profile.activeMark': '(perfil activo)',
   'config.loadError': 'No se pudo cargar la configuración.',
   'config.col.var': 'Variable',
   'config.col.value': 'Valor',
@@ -1501,6 +1505,7 @@ export const es = {
     'previos.',
   'deletedOps.stepup.restore': 'restauración del operador {{name}}',
   'deletedOps.restoreFailed': 'No se pudo restaurar el operador.',
+  'deletedOps.loadError': 'No se pudo cargar la lista de operadores eliminados.',
 
   // --- DataTable / bits -----------------------------------------------------------
   'table.errorText': 'Error al cargar los datos.',

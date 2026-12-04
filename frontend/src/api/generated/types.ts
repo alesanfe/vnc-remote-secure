@@ -3365,6 +3365,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/config/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Declared security profiles (config profiles parity). */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description {profiles} */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/config/migrate": {
         parameters: {
             query?: never;
@@ -4544,6 +4578,22 @@ export interface components {
                 diffs: {
                     [key: string]: unknown;
                 }[];
+            };
+            error: unknown;
+            request_id: string;
+        };
+        ConfigProfile: {
+            /** @description Canonical profile name */
+            name: string;
+            description?: string;
+            /** @description True for the profile the live environment resolves to */
+            active: boolean;
+            /** @description Legacy names that still resolve to this profile */
+            aliases?: string[];
+        };
+        ConfigProfilesResponse: {
+            data: {
+                profiles: components["schemas"]["ConfigProfile"][];
             };
             error: unknown;
             request_id: string;

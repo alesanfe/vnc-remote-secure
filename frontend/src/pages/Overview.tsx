@@ -552,6 +552,21 @@ export default function Overview() {
             <div className="toolbar">
               <StatusBadge running={s.running} />
               <span className="badge dim">:{s.port}</span>
+              {/* Mic indicator — the port being up only means the
+                  endpoint listens; /status.audio_capture tells
+                  whether the host audio is actually streaming. */}
+              {s.name === 'Audio Stream' &&
+               status.data?.audio_capture !== undefined && (
+                <span
+                  className={`badge ${
+                    status.data.audio_capture ? 'ok' : 'dim'}`}
+                  title={t('overview.audioCapture.title')}
+                >
+                  {status.data.audio_capture
+                    ? t('overview.audioCapture.live')
+                    : t('overview.audioCapture.idle')}
+                </span>
+              )}
               <span className="spacer" />
               {s.url && s.running && (
                 <a className="btn" href={s.url} target="_blank" rel="noreferrer">

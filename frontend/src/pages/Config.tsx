@@ -20,17 +20,31 @@ const SOURCE_BADGE: Record<string, string> = {
   'not-set': 'fail',
 };
 
-const PROFILES = [
-  'development', 'trusted-lan', 'private-overlay', 'public-hardened',
-];
+/** Declared security profiles — fetched from GET /config/profiles so
+    the UI never hardcodes the catalog (the backend is the source of
+    truth; a new profile appears here without a frontend edit). */
+function useProfiles() {
+  const q = useQuery({
+    queryKey: ['config-profiles'],
+    queryFn: () => api.configProfiles(),
+    staleTime: 5 * 60_000,
+  });
+  return q.data?.profiles ?? [];
+}
 
 /** Config operations — `vnc-remote config validate|diff|migrate`
     parity; migrate is step-up gated (it rewrites .env). */
 function ConfigOps() {
   const { t } = useI18n();
   const stepUp = useStepUp();
-  const [a, setA] = useState(PROFILES[0]);
-  const [b, setB] = useState(PROFILES[1]);
+  const profiles = useProfiles();
+  const names = profiles.map((p) => p.name);
+  // Selection defaults to the first two catalog entries once they
+  // load; a stored choice that stops existing falls back gracefully.
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const selA = names.includes(a) ? a : (names[0] ?? '');
+  const selB = names.includes(b) ? b : (names[1] ?? names[0] ?? '');
   const [migrated, setMigrated] = useState<{
     applied: boolean; changes: { old: string; new: string;
                                 message: string }[];
@@ -41,9 +55,9 @@ function ConfigOps() {
     queryFn: () => api.configValidate(),
   });
   const diff = useQuery({
-    queryKey: ['config-diff', a, b],
-    queryFn: () => api.configDiff(a, b),
-    enabled: a !== b,
+    queryKey: ['config-diff', selA, selB],
+    queryFn: () => api.configDiff(selA, selB),
+    enabled: selA !== '' && selB !== '' && selA !== selB,
   });
   const migrate = useMutation({
     mutationFn: (dryRun: boolean) => api.configMigrate(dryRun),
@@ -83,11 +97,15 @@ function ConfigOps() {
 
       <div className="toolbar">
         <label>{t('config.ops.diff')}
-          <select value={a} onChange={(e) => setA(e.target.value)}>
-            {PROFILES.map(p => <option key={p} value={p}>{p}</option>)}
+          <select value={selA} onChange={(e) => setA(e.target.value)}
+                  disabled={names.length === 0}>
+            {profiles.map(p =>
+              <option key={p.name} value={p.name}>{p.name}</option>)}
           </select>
-          <select value={b} onChange={(e) => setB(e.target.value)}>
-            {PROFILES.map(p => <option key={p} value={p}>{p}</option>)}
+          <select value={selB} onChange={(e) => setB(e.target.value)}
+                  disabled={names.length === 0}>
+            {profiles.map(p =>
+              <option key={p.name} value={p.name}>{p.name}</option>)}
           </select>
         </label>
         <button type="button" disabled={migrate.isPending}
@@ -100,11 +118,11 @@ function ConfigOps() {
         </button>
       </div>
 
-      {diff.data && a !== b && (
+      {diff.data && selA !== selB && (
         <div className="table-scroll"><table className="data">
           <thead>
             <tr>
-              <th>{t('config.col.var')}</th><th>{a}</th><th>{b}</th>
+              <th>{t('config.col.var')}</th><th>{selA}</th><th>{selB}</th>
             </tr>
           </thead>
           <tbody>
@@ -313,6 +331,7 @@ export default function Config() {
   // '' = the live environment; a profile name previews the values that
   // profile resolves (GET config/effective?profile=<name>).
   const [profile, setProfile] = useState('');
+  const profiles = useProfiles();
   const cfg = useQuery({
     queryKey: ['config', profile],
     queryFn: () => profile
@@ -391,7 +410,14 @@ export default function Config() {
           <select value={profile}
                   onChange={(e) => setProfile(e.target.value)}>
             <option value="">{t('config.profile.live')}</option>
-            {PROFILES.map(p => <option key={p} value={p}>{p}</option>)}
+            {profiles.map(p => (
+              <option key={p.name} value={p.name}
+                      title={p.description || undefined}>
+                {p.active
+                  ? `${p.name} ${t('config.profile.activeMark')}`
+                  : p.name}
+              </option>
+            ))}
           </select>
         </label>
         <span className="muted">
