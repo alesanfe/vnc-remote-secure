@@ -109,6 +109,9 @@ def test_status_all_reports_live_pid(tmp_path, monkeypatch):
     # test exercises only PID liveness.
     monkeypatch.setattr(sm, "_pid_is_ours", lambda *a, **k: True)
     monkeypatch.setattr(sm, "_port_accepting", lambda *a, **k: True)
+    # The RFB service is probed passively (no TCP connect — TigerVNC
+    # UseBlacklist counts each unauthenticated connect as a failure).
+    monkeypatch.setattr(sm, "_port_listening", lambda *a, **k: True)
     sm._write_pid("vnc", os.getpid())
     status = sm.status_all()
     assert status["vnc"]["running"] is True

@@ -72,6 +72,44 @@ def _port_accepting(port: int, host: str = "127.0.0.1") -> bool:
         return False
 
 
+def _port_listening(port: int) -> bool | None:
+    """True/False whether a TCP socket is LISTENing on ``port``.
+
+    Passive socket-table check — unlike ``_port_accepting`` it never
+    opens a connection. Use it for blacklist-aware servers: TigerVNC's
+    ``UseBlacklist`` counts every unauthenticated connect+close as a
+    security failure, so a periodic connect-probe self-DoSes the RFB
+    port (and locks out websockify/noVNC, which shares the loopback
+    source address).
+
+    Returns ``None`` when the socket table cannot be read — "cannot
+    determine" is never "down".
+    """
+    try:
+        import psutil
+
+        for conn in psutil.net_connections("inet"):
+            if conn.laddr and conn.laddr.port == port and conn.status == "LISTEN":
+                return True
+        return False
+    except Exception:  # noqa: BLE001 - fall back to /proc
+        pass
+    try:
+        for table in ("/proc/net/tcp", "/proc/net/tcp6"):
+            with open(table) as fh:
+                next(fh, None)
+                for line in fh:
+                    parts = line.split()
+                    # State 0A = TCP_LISTEN; local_address is hex host:port.
+                    if len(parts) > 9 and parts[3] == "0A" and int(
+                        parts[1].rsplit(":", 1)[1], 16
+                    ) == port:
+                        return True
+        return False
+    except OSError:
+        return None
+
+
 def _service_port_map(config: dict) -> dict:
     """Return the service -> expected port map for status/watchdog probes."""
     # On Linux TigerVNC binds 5900+display regardless of an explicit

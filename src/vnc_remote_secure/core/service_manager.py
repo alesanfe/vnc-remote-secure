@@ -66,12 +66,20 @@ from vnc_remote_secure.core.service_pids import (
 from vnc_remote_secure.core.service_ports import (
     _port_accepting,
     _port_in_use,
+    _port_listening,
     _service_port_map,
     audit_internal_listeners,
 )
 from vnc_remote_secure.platform.detection import is_windows
 
 logger = logging.getLogger(__name__)
+
+# Services whose listener must be probed passively (socket table, not a
+# TCP connect): TigerVNC's UseBlacklist counts every unauthenticated
+# connect+close as a security failure — a periodic connect-probe
+# self-DoSes the RFB port and locks out websockify/noVNC, which share
+# the loopback source address.
+_PASSIVE_PROBE_SERVICES = {"vnc"}
 
 
 def _reap_stale_service(module: str, service_name: str, port: int):
@@ -861,7 +869,11 @@ def status_all() -> dict:
         if alive and port and service != "nginx":
             # probe is best-effort
             with suppress(Exception):
-                alive = _port_accepting(port)
+                if service in _PASSIVE_PROBE_SERVICES:
+                    # Cannot-determine (None) never marks a service down.
+                    alive = _port_listening(port) is not False
+                else:
+                    alive = _port_accepting(port)
         entry = {
             "pid": pid,
             "running": alive,
@@ -1014,7 +1026,10 @@ def _find_dead_services(config: dict) -> list:
         port = port_map.get(service)
         if port and service != "nginx":
             try:
-                if not _port_accepting(port):
+                if service in _PASSIVE_PROBE_SERVICES:
+                    if _port_listening(port) is False:
+                        dead.append(service)
+                elif not _port_accepting(port):
                     dead.append(service)
             except Exception:  # noqa: BLE001 - probe is best-effort
                 pass

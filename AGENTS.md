@@ -526,3 +526,15 @@ from a different context to "fix" anything — check
 `systemctl status vnc-remote.service` and `journalctl -u vnc-remote`
 first; manual starts outside the unit place daemons in transient
 session cgroups without the resource guarantees.
+
+**Never connect-probe the RFB port (5900+display).** TigerVNC's
+`UseBlacklist` (default on, threshold 5, timeout 10s doubling) counts
+every unauthenticated connect+close as a security failure — a periodic
+`connect_ex` liveness probe self-DoSes the port and locks out
+websockify/noVNC too (same loopback source → shared blacklist entry).
+Refusals are framed as RFB 3.3, so a client that hardcodes "003.008"
+mis-reads the real reason ("Too many security failures") as an empty
+string. The watchdog/status probe for `vnc` therefore uses
+`_port_listening` (passive socket-table check, see
+`_PASSIVE_PROBE_SERVICES`); external monitors should check the
+websockify port or `/health/ready` instead.

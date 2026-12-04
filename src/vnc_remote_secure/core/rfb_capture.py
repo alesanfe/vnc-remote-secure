@@ -85,6 +85,12 @@ def _recvn(sock: socket.socket, n: int) -> bytes:
     return bytes(out)
 
 
+def _read_reason(sock: socket.socket) -> str:
+    """u32 length + UTF-8 reason string (RFB failure framing)."""
+    reason_len = int.from_bytes(_recvn(sock, 4), "big")
+    return _recvn(sock, reason_len).decode("utf-8", "replace")
+
+
 def _vnc_auth_response(password: str, challenge: bytes) -> bytes:
     """DES-encrypt the 16-byte challenge — password-as-key, each key
     byte bit-reversed (the RFB convention, applied inside ``deskey``)."""
@@ -271,20 +277,40 @@ class RfbConnection:
         banner = _recvn(sock, 12)
         if not banner.startswith(b"RFB "):
             raise RfbError(f"not an RFB server: {banner!r}")
-        sock.sendall(b"RFB 003.008\n")
-        nsec = _recvn(sock, 1)[0]
-        if nsec == 0:
-            reason_len = int.from_bytes(_recvn(sock, 4), "big")
-            reason = _recvn(sock, reason_len).decode("utf-8", "replace")
-            raise RfbError(f"server refused connection: {reason}")
-        sectypes = set(_recvn(sock, nsec))
-        if 2 in sectypes and self._password:
-            sock.sendall(b"\x02")
-            sock.sendall(_vnc_auth_response(self._password, _recvn(sock, 16)))
-        elif 1 in sectypes:
-            sock.sendall(b"\x01")  # no auth
+        # Echo back the offered version capped at 3.8 — offering higher
+        # than the server is a protocol violation, and TigerVNC frames
+        # every refusal (e.g. UseBlacklist "Too many security failures")
+        # as 3.3, which a fixed "003.008" reply mis-parses into an empty
+        # reason string.
+        try:
+            minor = min(int(banner[8:11]), 8)
+        except ValueError:
+            raise RfbError(f"bad version banner: {banner!r}") from None
+        sock.sendall(b"RFB 003.%03d\n" % minor)
+        if minor >= 7:
+            nsec = _recvn(sock, 1)[0]
+            if nsec == 0:
+                raise RfbError(f"server refused connection: {_read_reason(sock)}")
+            sectypes = set(_recvn(sock, nsec))
+            if 2 in sectypes and self._password:
+                sock.sendall(b"\x02")
+                sock.sendall(_vnc_auth_response(self._password, _recvn(sock, 16)))
+            elif 1 in sectypes:
+                sock.sendall(b"\x01")  # no auth
+            else:
+                raise RfbError(f"no usable security type in {sectypes}")
         else:
-            raise RfbError(f"no usable security type in {sectypes}")
+            # RFB 3.3: the server picks the security type (u32) — no
+            # client-side list. 0=failure, 1=none, 2=VNC challenge.
+            sectype = int.from_bytes(_recvn(sock, 4), "big")
+            if sectype == 0:
+                raise RfbError(f"server refused connection: {_read_reason(sock)}")
+            if sectype == 2:
+                if not self._password:
+                    raise RfbError("server requires VNC auth but no password configured")
+                sock.sendall(_vnc_auth_response(self._password, _recvn(sock, 16)))
+            elif sectype != 1:
+                raise RfbError(f"no usable security type {sectype}")
         if int.from_bytes(_recvn(sock, 4), "big") != 0:
             raise RfbError("VNC authentication failed")
         # ClientInit shared=1 — capture must never evict a live viewer.
