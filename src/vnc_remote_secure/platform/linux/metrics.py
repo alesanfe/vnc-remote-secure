@@ -1,12 +1,23 @@
 """Linux system metrics collection."""
 
+import copy
 import logging
 import subprocess
+import threading
+import time
 from typing import Any
 
 from vnc_remote_secure.core.processes import run_cmd
 
 logger = logging.getLogger(__name__)
+
+# Collection costs ~110 ms (0.1 s CPU sample window + ``free``/``df``
+# subprocesses). Served per-request on /api/v1/status and /api/v1/health
+# it pushed those reads over the p95<500 ms SLO (TD-19); a few seconds
+# of staleness is fine for dashboard metrics, so cache briefly.
+_SYSTEM_METRICS_TTL_S = 5.0
+_system_metrics_lock = threading.Lock()
+_system_metrics_cache: tuple[float, dict] | None = None
 
 
 def get_os_display_name():
@@ -33,7 +44,22 @@ def get_system_metrics():
     All values are best-effort strings; ``'N/A'`` is used when a metric
     cannot be collected. Format matches the landing page expectations
     (percentages where applicable).
+
+    Results are cached for ``_SYSTEM_METRICS_TTL_S`` seconds — callers
+    get a copy so they cannot mutate the cached snapshot.
     """
+    global _system_metrics_cache
+    with _system_metrics_lock:
+        now = time.monotonic()
+        if _system_metrics_cache and now - _system_metrics_cache[0] < _SYSTEM_METRICS_TTL_S:
+            return copy.deepcopy(_system_metrics_cache[1])
+        data = _collect_system_metrics()
+        _system_metrics_cache = (now, data)
+        return copy.deepcopy(data)
+
+
+def _collect_system_metrics():
+    """Uncached metric collection — see get_system_metrics."""
     metrics = {
         "cpu": "N/A",
         "cpu_percent": "N/A",
@@ -63,8 +89,6 @@ def _cpu_metrics() -> dict:
 
     try:
         t1_total, t1_idle = _cpu_idle_sample()
-        import time
-
         time.sleep(0.1)
         t2_total, t2_idle = _cpu_idle_sample()
         total_delta = t2_total - t1_total

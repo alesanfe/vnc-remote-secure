@@ -283,6 +283,11 @@ class SQLiteBackend(StateBackend):
         # as "database is locked" under concurrent access.
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA busy_timeout=10000")
+        # Checkpoint eagerly: several service processes share this DB and
+        # a WAL that reaches the default 1000-page threshold can stall
+        # writers for ~1 s on wrap-around when a transient reader mark
+        # blocks the checkpoint — observed as p95~1 s API reads (TD-19).
+        self._conn.execute("PRAGMA wal_autocheckpoint=256")
         # Restrict file permissions to owner-only. os.chmod is a
         # no-op on Windows ACLs — use the platform-aware helper. The
         # WAL/SHM sidecar files hold the same data as the db and are

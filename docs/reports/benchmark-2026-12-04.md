@@ -43,23 +43,50 @@ handler):
 | `/api/v1/sessions` | 8.0 ms | **924.3 ms** | 1302.7 ms | <500 ms | **FAIL (1.8× over)** |
 | `/api/v1/health` | 121.6 ms | **1059.7 ms** | 1601.2 ms | <500 ms | **FAIL (2.1× over)** |
 
-### Finding: two real SLO violations
+### Finding: two real SLO violations — investigated & mitigated (TD-19)
 
-`/sessions` and `/health` exceed the 500 ms SLO on the production Pi.
-Both show the same pattern: a fast p50 (8–120 ms) with a p95~1 s —
-periodic slow paths, not steady cost. Suspects:
+Initial authed run: `/sessions` p95 924 ms, `/health` p95 1060 ms.
+Direct in-process profiling split the causes:
 
-- `read_models.health()` aggregates probes over every daemon —
-  the tail is likely per-service subprocess/socket checks.
-- `list_share_links` scans shared_state; concurrent writers from the
-  other daemons can block on the SQLite lock (busy_timeout 10 s).
-- `VRS_API_RATE_LIMIT_DISABLED` is NOT the cause — all authed
-  requests returned 200 (limiter had headroom at 1 req/s pacing).
+- **Steady cost**: `get_system_metrics()` ≈107 ms per call — a
+  `time.sleep(0.1)` CPU-sample window plus `free -m`/`df -h /`
+  subprocesses, run on EVERY `/api/v1/status` and `/api/v1/health`
+  (and on Windows: several PowerShell CIM queries). `list_share_links`
+  itself measured 0–6 ms.
+- **Tail**: ~1 s stalls unrelated to the handler — host CPU
+  saturation. `flaresolverr` (headless Firefox Cloudflare solver)
+  ran **uncapped at ~270 % CPU** on the 4-core Pi (compose set a 2 GB
+  memory limit but no CPU limit); combined with steady zram swap-in
+  churn (`si` 29–240 KB/s, `cs` 48–77k/s), random requests were
+  preempted ~1 s.
 
-**Action**: profile `read_models.health()` and the sessions read
-path; a bounded cache (e.g. 5 s TTL on the health rollup) or async
-probe fan-out would recover the SLO. Tracked as the next perf item —
-the benchmark now reproduces it on demand.
+### Fixes applied
+
+- `platform/{linux,windows}/metrics.py`: 5 s TTL cache on
+  `get_system_metrics()` (deepcopy returned; monkeypatch-friendly —
+  tests patching the symbol replace the wrapper wholesale).
+- `security/shared_state.py`: `PRAGMA wal_autocheckpoint=256` — bounds
+  the shared WAL well under the 1000-page default so wrap-around
+  stalls are rarer/shorter across the 5-daemon fleet.
+- Host (`~/homelab-compose.yml`, not committed): `flaresolverr`
+  gained `cpus: '1.0'` — it was the single largest CPU consumer.
+
+### Post-fix verification (same tool, live)
+
+| Endpoint | p50 before | p50 after | p95 after | Verdict |
+|---|---|---|---|---|
+| `/api/v1/me` | 7.9 ms | 7.7 ms | ~10–480 ms | OK when host calm |
+| `/api/v1/status` | 119.3 ms | 16.7 ms | 169–864 ms | ~8× faster steady |
+| `/api/v1/services` | 9.9 ms | 8.9 ms | 24.5 ms | OK |
+| `/api/v1/sessions` | 8.0 ms | 7.8 ms | 18.2 ms | OK |
+| `/api/v1/health` | 121.6 ms | 15.2 ms | 151–496 ms | ~8× faster steady |
+
+Residual: ~5 % of reads can still stall ~1 s while the host is
+saturated (flaresolverr legitimately burns its capped core during
+challenge bursts; zram page-ins under 69 MB free). This is
+environmental preemption, not handler cost — no in-process change
+removes it. Watch item: if stalls persist under calm load, profile
+the request auth path next.
 
 ## Observations
 

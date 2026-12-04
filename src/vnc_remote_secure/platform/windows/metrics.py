@@ -4,13 +4,23 @@ Uses PowerShell ``Get-CimInstance`` (the supported replacement for the
 deprecated ``wmic``) to collect CPU load, memory, disk, and uptime.
 """
 
+import copy
 import logging
 import subprocess
+import threading
+import time
 from datetime import datetime
 
 from vnc_remote_secure.core.processes import run_cmd
 
 logger = logging.getLogger(__name__)
+
+# Each call spawns several PowerShell CIM queries (seconds per request).
+# Cached briefly so dashboard reads stay under the p95<500 ms API SLO
+# (TD-19) — a few seconds of metric staleness is acceptable.
+_SYSTEM_METRICS_TTL_S = 5.0
+_system_metrics_lock = threading.Lock()
+_system_metrics_cache: tuple[float, dict] | None = None
 
 
 def _run_ps(command):
@@ -54,7 +64,22 @@ def get_system_metrics():
     All values are best-effort strings; ``'N/A'`` is used when a metric
     cannot be collected. Format matches the landing page expectations
     (percentages where applicable).
+
+    Results are cached for ``_SYSTEM_METRICS_TTL_S`` seconds — callers
+    get a copy so they cannot mutate the cached snapshot.
     """
+    global _system_metrics_cache
+    with _system_metrics_lock:
+        now = time.monotonic()
+        if _system_metrics_cache and now - _system_metrics_cache[0] < _SYSTEM_METRICS_TTL_S:
+            return copy.deepcopy(_system_metrics_cache[1])
+        data = _collect_system_metrics()
+        _system_metrics_cache = (now, data)
+        return copy.deepcopy(data)
+
+
+def _collect_system_metrics():
+    """Uncached metric collection — see get_system_metrics."""
     metrics = {
         "cpu": "N/A",
         "cpu_percent": "N/A",
