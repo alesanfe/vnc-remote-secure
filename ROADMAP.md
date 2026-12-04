@@ -118,8 +118,11 @@ Dates are indicative and may change based on priorities and feedback.
 ## v1.0.0 — Production Ready
 
 - 💡 Full security audit (external)
-- 💡 Performance benchmarks
-- 💡 Load testing
+- ✅ Performance benchmarks — storage internals (`tools/perf_benchmark.py`,
+  posture-assessment-2026-11-27 Pass 23) + service-level HTTP latency
+  vs SLO (`tools/http_benchmark.py`, `docs/reports/benchmark-2026-12-04.md`)
+- ✅ Load testing — 10×50 concurrent pass on the live landing service:
+  701 req/s, p95 21.9 ms, 0 errors (`benchmark-2026-12-04.md`)
 - 💡 Documentation site (MkDocs or Docusaurus)
 - ✅ API documentation for health endpoint
 - ✅ Monitoring runbook
