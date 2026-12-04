@@ -135,6 +135,22 @@ def cmd_verify(args):
                 print("No backups found.")
                 return 1
             backup_file = backups[0]
+        deep = getattr(args, "deep", False)
+        if deep:
+            from vnc_remote_secure.core.backup import verify_backup_deep
+
+            result = verify_backup_deep(backup_file)
+            if args.json:
+                print(json.dumps({"file": backup_file, **result}, indent=2))
+            else:
+                print(f"{backup_file}: {result['message']}")
+                for name, check in result["checks"].items():
+                    status = "ok" if check.get("ok") else "FAIL"
+                    detail = ", ".join(
+                        f"{k}={v}" for k, v in check.items() if k not in ("ok", "skipped")
+                    )
+                    print(f"  {name}: {status} {detail}".rstrip())
+            return 0 if result["ok"] else 1
         ok, message, count = verify_backup(backup_file)
         if args.json:
             print(

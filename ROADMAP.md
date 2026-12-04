@@ -77,8 +77,12 @@ Dates are indicative and may change based on priorities and feedback.
 - ✅ ~~Bats testing framework for Bash unit tests~~ — superseded: the
   Bash stack was removed; tests are now pytest + Pester
 - 📋 CI matrix: Debian 12, Ubuntu 22.04/24.04, Raspberry Pi OS
-- 📋 Automated backup verification
-- 📋 Automated restore testing
+- ✅ Automated backup verification (`verify backup` decrypt + CRC,
+  weekly cron)
+- ✅ Automated restore testing (`verify backup --deep` / `POST
+  /backups/verify {deep}` — extracts through the validated restore
+  path and checks manifest version, `.env` syntax, PEM certs/keys
+  and JSON members; failing members reported by name only)
 - ✅ Centralized error handling with structured output
 - 📋 Service health check integration with systemd
 - ✅ Per-service watchdog with auto-restart + alerting

@@ -121,9 +121,22 @@ def test_verify_rejects_unknown_name(stores, backups):
 
 
 def test_verify_resolves_basename(stores, backups, monkeypatch):
-    monkeypatch.setattr(stores, "backup_verify", lambda p: (True, "ok", 7))
+    monkeypatch.setattr(stores, "backup_verify", lambda p, deep=False: (True, "ok", 7, {}))
     out = ops.verify_backup("op", "a.tar.gz")
     assert out["ok"] is True and out["members"] == 7
+
+
+def test_verify_deep_includes_checks(stores, backups, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        stores,
+        "backup_verify",
+        lambda p, deep=False: calls.append(deep) or (True, "ok", 3, {"env": {"ok": True}}),
+    )
+    out = ops.verify_backup("op", "a.tar.gz", deep=True)
+    assert out["ok"] is True
+    assert out["checks"] == {"env": {"ok": True}}
+    assert calls == [True]
 
 
 def test_restore_rejects_traversal(stores, backups):

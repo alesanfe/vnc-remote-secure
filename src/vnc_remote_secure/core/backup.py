@@ -861,6 +861,170 @@ def list_backups() -> list:
     return backups
 
 
+def _deep_check_tree(temp_dir: str) -> tuple[bool, dict]:
+    """Content-level validation of an extracted backup tree.
+
+    Goes beyond archive integrity (``verify_backup`` CRC pass): the
+    extracted files must actually be *usable* — manifest readable and
+    format-compatible, ``.env`` parseable, certs/keys parseable PEM,
+    JSON members parseable JSON. Mirrors the validation a real restore
+    relies on, so a deep verify approximates a restore test.
+
+    Returns ``(ok, checks)`` — ``checks`` names failing members only,
+    never their contents.
+    """
+    import json as _json
+    import re as _re
+
+    checks: dict = {}
+    ok = True
+
+    manifest_path = os.path.join(temp_dir, "backup-manifest.json")
+    if os.path.isfile(manifest_path):
+        try:
+            with open(manifest_path, encoding="utf-8") as f:
+                manifest = _json.load(f)
+            fmt = int(manifest.get("format_version", 0))
+            compatible = fmt <= _BACKUP_FORMAT_VERSION
+            checks["manifest"] = {"ok": compatible, "format_version": fmt}
+            ok = ok and compatible
+        except (ValueError, OSError) as e:
+            checks["manifest"] = {"ok": False, "error": f"unreadable: {e}"}
+            ok = False
+    else:
+        # Backups predating the manifest have nothing to validate —
+        # note its absence without failing.
+        checks["manifest"] = {"ok": True, "present": False}
+
+    env_re = _re.compile(r"^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=")
+    bad_env = []
+    env_count = 0
+    for name in (".env", "system-config.env"):
+        path = os.path.join(temp_dir, name)
+        if not os.path.isfile(path):
+            continue
+        env_count += 1
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                bad = [
+                    n
+                    for n, line in enumerate(f, 1)
+                    if line.strip() and not line.lstrip().startswith("#") and not env_re.match(line)
+                ]
+        except OSError:
+            bad = [-1]
+        if bad:
+            bad_env.append({"file": name, "lines": bad[:20]})
+            ok = False
+    checks["env"] = {"ok": not bad_env, "files": env_count, "bad_lines": bad_env}
+
+    cert_fail = []
+    cert_count = 0
+    try:
+        from cryptography import x509
+        from cryptography.hazmat.primitives import serialization
+
+        for root, _dirs, files in os.walk(temp_dir):
+            for item in files:
+                low = item.lower()
+                if not low.endswith((".pem", ".crt", ".cert", ".key")):
+                    continue
+                path = os.path.join(root, item)
+                rel = os.path.relpath(path, temp_dir)
+                try:
+                    data = open(path, "rb").read()
+                except OSError:
+                    cert_fail.append(rel)
+                    continue
+                is_pem = data.startswith(b"-----BEGIN")
+                # .key files that are NOT PEM are raw binary secrets
+                # (auth_secret.key, signing keys) — not x509 material,
+                # skip rather than flag them as corrupt.
+                if low.endswith(".key") and not is_pem:
+                    continue
+                cert_count += 1
+                try:
+                    if low.endswith(".key"):
+                        serialization.load_pem_private_key(data, password=None)
+                    else:
+                        x509.load_pem_x509_certificate(data)
+                except Exception:  # noqa: BLE001 - report name only
+                    cert_fail.append(rel)
+    except ImportError:
+        checks["certs"] = {"ok": True, "skipped": "cryptography unavailable"}
+    else:
+        if cert_fail:
+            ok = False
+        checks["certs"] = {"ok": not cert_fail, "checked": cert_count, "failed": cert_fail}
+
+    json_fail = []
+    json_count = 0
+    for root, _dirs, files in os.walk(temp_dir):
+        for item in files:
+            if not item.lower().endswith(".json") or item == "backup-manifest.json":
+                continue
+            json_count += 1
+            path = os.path.join(root, item)
+            try:
+                with open(path, encoding="utf-8") as f:
+                    _json.load(f)
+            except (ValueError, OSError):
+                json_fail.append(os.path.relpath(path, temp_dir))
+    if json_fail:
+        ok = False
+    checks["json"] = {"ok": not json_fail, "checked": json_count, "failed": json_fail}
+
+    return ok, checks
+
+
+def verify_backup_deep(backup_file: str) -> dict:
+    """Verify a backup is *restorable*: integrity + content checks.
+
+    Decrypts (if needed), extracts through the same validated path a
+    real restore uses (member traversal/size caps), then runs
+    ``_deep_check_tree`` on the result. Nothing on disk outside the
+    temp dir is touched.
+
+    Returns ``{"ok", "message", "members", "checks"}``.
+    """
+    if not os.path.isfile(backup_file):
+        return {"ok": False, "message": f"Backup not found: {backup_file}", "members": -1, "checks": {}}
+
+    import tempfile
+
+    tar_path = backup_file
+    try:
+        with tempfile.TemporaryDirectory(prefix="vnc-deepverify-") as work_dir:
+            if backup_file.endswith((".enc.tar.zst", ".enc.tar.gz")):
+                if not _get_backup_key():
+                    return {
+                        "ok": False,
+                        "message": "Backup is encrypted but BACKUP_PASSWORD is not set",
+                        "members": -1,
+                        "checks": {},
+                    }
+                tmp = os.path.join(work_dir, "_decrypted.tar")
+                _decrypt_file(backup_file, tmp)
+                tar_path = tmp
+            extract_dir = os.path.join(work_dir, "tree")
+            os.makedirs(extract_dir)
+            _extract_backup_tar(tar_path, extract_dir)
+            # _extract_backup_tar decompresses into "_archive.tar"
+            # inside the same dir — an intermediate, not a member.
+            with contextlib.suppress(OSError):
+                os.unlink(os.path.join(extract_dir, "_archive.tar"))
+            members = sum(len(files) for _r, _d, files in os.walk(extract_dir))
+            ok, checks = _deep_check_tree(extract_dir)
+            return {
+                "ok": ok,
+                "message": "Restore test passed" if ok else "Restore test found problems",
+                "members": members,
+                "checks": checks,
+            }
+    except (tarfile.TarError, OSError, EOFError, RuntimeError) as e:
+        return {"ok": False, "message": f"Restore test failed: {e}", "members": -1, "checks": {}}
+
+
 def verify_backup(backup_file: str) -> tuple:
     """Verify a backup archive's integrity without restoring it.
 

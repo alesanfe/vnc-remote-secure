@@ -80,6 +80,101 @@ class TestVerifyBackup:
         assert "decrypt" in msg.lower()
 
 
+def _make_tar_files(path, files: dict):
+    """Create a .tar.gz at ``path`` from a {name: content} mapping."""
+    import io
+
+    with tarfile.open(path, "w:gz") as tar:
+        for name, data in files.items():
+            if isinstance(data, str):
+                data = data.encode()
+            info = tarfile.TarInfo(name=name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+
+
+class TestVerifyDeep:
+    def test_valid_tree(self, tmp_path):
+        from vnc_remote_secure.core.backup import verify_backup_deep
+
+        f = tmp_path / "backup_deep.tar.gz"
+        _make_tar_files(
+            str(f),
+            {
+                "backup-manifest.json": '{"format_version": 1, "app_version": "1.0.0"}',
+                ".env": "VNC_PASSWORD=secret123\n# comment\nLANDING_PORT=443\n",
+                "config/app.json": '{"k": 1}',
+            },
+        )
+        result = verify_backup_deep(str(f))
+        assert result["ok"]
+        assert result["members"] == 3
+        assert result["checks"]["manifest"]["ok"]
+        assert result["checks"]["env"]["ok"]
+        assert result["checks"]["json"]["ok"]
+
+    def test_bad_env_line_fails(self, tmp_path):
+        from vnc_remote_secure.core.backup import verify_backup_deep
+
+        f = tmp_path / "backup_badenv.tar.gz"
+        _make_tar_files(str(f), {".env": "GOOD=1\nnot an env line\n"})
+        result = verify_backup_deep(str(f))
+        assert not result["ok"]
+        env = result["checks"]["env"]
+        assert not env["ok"]
+        assert env["bad_lines"][0]["file"] == ".env"
+        assert env["bad_lines"][0]["lines"] == [2]
+
+    def test_bad_json_member_fails(self, tmp_path):
+        from vnc_remote_secure.core.backup import verify_backup_deep
+
+        f = tmp_path / "backup_badjson.tar.gz"
+        _make_tar_files(
+            str(f),
+            {"run/ephemeral_sessions.json": "{broken", ".env": "A=1\n"},
+        )
+        result = verify_backup_deep(str(f))
+        assert not result["ok"]
+        assert result["checks"]["json"]["failed"] == ["run/ephemeral_sessions.json"]
+
+    def test_binary_key_skipped_not_failed(self, tmp_path):
+        """Raw binary .key secrets (auth_secret.key) are not PEM — skip them."""
+        from vnc_remote_secure.core.backup import verify_backup_deep
+
+        f = tmp_path / "backup_binkey.tar.gz"
+        _make_tar_files(str(f), {"run/auth_secret.key": b"\x00\x01\x02rawsecret"})
+        result = verify_backup_deep(str(f))
+        assert result["ok"]
+        assert result["checks"]["certs"]["failed"] == []
+
+    def test_missing_file(self, tmp_path):
+        from vnc_remote_secure.core.backup import verify_backup_deep
+
+        result = verify_backup_deep(str(tmp_path / "nope.tar.gz"))
+        assert not result["ok"]
+        assert result["members"] == -1
+
+    def test_corrupt_archive(self, tmp_path):
+        from vnc_remote_secure.core.backup import verify_backup_deep
+
+        f = tmp_path / "backup_corrupt.tar.gz"
+        f.write_bytes(b"definitely not a tarball" * 8)
+        result = verify_backup_deep(str(f))
+        assert not result["ok"]
+        assert result["members"] == -1
+
+    def test_incompatible_format_fails(self, tmp_path):
+        from vnc_remote_secure.core.backup import verify_backup_deep
+
+        f = tmp_path / "backup_newer.tar.gz"
+        _make_tar_files(
+            str(f), {"backup-manifest.json": '{"format_version": 9999}'}
+        )
+        result = verify_backup_deep(str(f))
+        assert not result["ok"]
+        assert not result["checks"]["manifest"]["ok"]
+
+
 class TestListBackups:
     def test_newest_first(self, tmp_path, monkeypatch):
         from vnc_remote_secure.core import backup as backup_mod

@@ -342,12 +342,13 @@ export const api = {
   backupCreate: () =>
     request<{ created: boolean; name: string; size: number | null }>(
       'backups', { method: 'POST', body: '{}' }),
-  /** `vnc-remote verify backup <name>` (admin:*). */
-  backupVerify: (file: string) =>
+  /** `vnc-remote verify backup <name> [--deep]` (admin:*). */
+  backupVerify: (file: string, deep = false) =>
     request<{ file: string; ok: boolean; members: number;
-              message?: string }>(
+              message?: string;
+              checks?: Record<string, { ok?: boolean; [k: string]: unknown }> }>(
       'backups/verify',
-      { method: 'POST', body: JSON.stringify({ file }) }),
+      { method: 'POST', body: JSON.stringify({ file, deep }) }),
   /** `vnc-remote restore <name>` — overwrites live config
       (admin:* + step-up). */
   backupRestore: (file: string) =>

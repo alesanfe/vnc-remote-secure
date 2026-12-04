@@ -163,12 +163,27 @@ def create_backup(actor: str, auth_ctx: dict | None = None) -> dict:
     return OperationResult(code="BACKUP_CREATED", created=True, name=name, size=size)
 
 
-def verify_backup(actor: str, name: str) -> dict:
-    """``vnc-remote verify backup <file>`` — CRC-check every member."""
+def verify_backup(actor: str, name: str, deep: bool = False) -> dict:
+    """``vnc-remote verify backup <file> [--deep]``.
+
+    Shallow: CRC-check every member. Deep: extract + content checks
+    (manifest/.env/certs/json) — a restore test, not just integrity."""
     path = _resolve_backup(name)
-    ok, message, count = stores.backup_verify(path)
-    stores.audit("backup_verify", actor, f"{os.path.basename(path)} ok={int(bool(ok))}")
-    return {"file": os.path.basename(path), "ok": bool(ok), "members": count, "message": message}
+    ok, message, count, checks = stores.backup_verify(path, deep=deep)
+    stores.audit(
+        "backup_verify",
+        actor,
+        f"{os.path.basename(path)} ok={int(bool(ok))} deep={int(bool(deep))}",
+    )
+    result = {
+        "file": os.path.basename(path),
+        "ok": bool(ok),
+        "members": count,
+        "message": message,
+    }
+    if deep:
+        result["checks"] = checks
+    return result
 
 
 def restore_backup(actor: str, name: str, auth_ctx: dict | None = None) -> dict:

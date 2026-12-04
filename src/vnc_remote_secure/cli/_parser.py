@@ -485,6 +485,11 @@ def create_parser():
     _add_common_args(p_vaudit, suppress_defaults=True)
     p_vbackup = p_verify_sub.add_parser("backup", help="Verify a backup archive (decrypt + CRC)")
     p_vbackup.add_argument("backup_file", nargs="?", help="Backup file (default: newest)")
+    p_vbackup.add_argument(
+        "--deep",
+        action="store_true",
+        help="Restore test: extract + validate content (manifest/.env/certs/json)",
+    )
     _add_common_args(p_vbackup, suppress_defaults=True)
     p_verify.set_defaults(func=cmd_verify)
 

@@ -320,6 +320,7 @@ class LifecycleRequest(StrictBody):
 
 class BackupFileRequest(StrictBody):
     file: str = Field(min_length=1, max_length=256)
+    deep: bool = False
 
 
 class UpgradeRequest(StrictBody):

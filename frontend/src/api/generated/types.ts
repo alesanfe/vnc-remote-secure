@@ -2911,11 +2911,16 @@ export interface paths {
                     "application/json": {
                         /** @description basename of a listed backup */
                         file: string;
+                        /**
+                         * @description restore test — extract and validate content (manifest/.env/certs/json) instead of CRC only
+                         * @default false
+                         */
+                        deep?: boolean;
                     };
                 };
             };
             responses: {
-                /** @description {file, ok, members, message} */
+                /** @description {file, ok, members, message, checks?} */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -4489,6 +4494,10 @@ export interface components {
                 ok: boolean;
                 members: number;
                 message?: string;
+                /** @description per-area restore-test results (deep verify only) */
+                checks?: {
+                    [key: string]: unknown;
+                };
             };
             error: unknown;
             request_id: string;

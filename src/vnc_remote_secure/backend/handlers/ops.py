@@ -114,7 +114,7 @@ def _post_backup_verify(handler, query):
     from vnc_remote_secure.engine.domain.decision import UseCaseError
 
     try:
-        _ok(handler, ops.verify_backup(operator.get("username", "?"), body.file))
+        _ok(handler, ops.verify_backup(operator.get("username", "?"), body.file, deep=body.deep))
     except UseCaseError as exc:
         _err(handler, exc.detail or exc.code, _uc_error_status(exc))
 

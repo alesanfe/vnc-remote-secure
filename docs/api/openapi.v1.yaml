@@ -894,6 +894,10 @@ components:
             ok: { type: boolean }
             members: { type: integer }
             message: { type: string }
+            checks:
+              type: object
+              additionalProperties: true
+              description: per-area restore-test results (deep verify only)
         error: { nullable: true }
         request_id: { type: string }
     BackupRestoreResponse:
@@ -2670,8 +2674,14 @@ paths:
               required: [file]
               properties:
                 file: { type: string, description: 'basename of a listed backup' }
+                deep:
+                  type: boolean
+                  default: false
+                  description: >-
+                    restore test — extract and validate content
+                    (manifest/.env/certs/json) instead of CRC only
       responses:
-        '200': { description: '{file, ok, members, message}' }
+        '200': { description: '{file, ok, members, message, checks?}' }
         '404': { description: Backup not found }
   /backups/restore:
     post:

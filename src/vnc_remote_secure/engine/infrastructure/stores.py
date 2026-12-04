@@ -646,11 +646,20 @@ def backup_create() -> str:
     return create_backup()
 
 
-def backup_verify(path: str) -> tuple[bool, str, int]:
-    """Decrypt (if needed) + CRC-check every tar member."""
-    from vnc_remote_secure.core.backup import verify_backup
+def backup_verify(path: str, deep: bool = False) -> tuple[bool, str, int, dict]:
+    """Decrypt (if needed) + CRC-check every tar member.
 
-    return verify_backup(path)
+    ``deep=True`` additionally extracts the tree through the restore
+    path and validates content (manifest/.env/certs/json) — a restore
+    test rather than an integrity check. Returns the check map as a
+    fourth element (empty for shallow verifies)."""
+    from vnc_remote_secure.core.backup import verify_backup, verify_backup_deep
+
+    if deep:
+        result = verify_backup_deep(path)
+        return result["ok"], result["message"], result["members"], result["checks"]
+    ok, message, count = verify_backup(path)
+    return ok, message, count, {}
 
 
 # No backup_restore wrapper here: restores run inside the detached
