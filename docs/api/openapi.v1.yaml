@@ -1012,6 +1012,30 @@ components:
             diffs: { type: array, items: { type: object, additionalProperties: true } }
         error: { nullable: true }
         request_id: { type: string }
+    ConfigProfile:
+      type: object
+      required: [name, active]
+      properties:
+        name: { type: string, description: 'Canonical profile name' }
+        description: { type: string }
+        active:
+          type: boolean
+          description: 'True for the profile the live environment resolves to'
+        aliases:
+          type: array
+          items: { type: string }
+          description: 'Legacy names that still resolve to this profile'
+    ConfigProfilesResponse:
+      type: object
+      required: [data, error, request_id]
+      properties:
+        data:
+          type: object
+          required: [profiles]
+          properties:
+            profiles: { type: array, items: { $ref: '#/components/schemas/ConfigProfile' } }
+        error: { nullable: true }
+        request_id: { type: string }
     ConfigMigrateResponse:
       type: object
       required: [data, error, request_id]
@@ -2798,6 +2822,15 @@ paths:
         - { name: b, in: query, required: true, schema: { type: string } }
       responses:
         '200': { description: '{a, b, diffs}' }
+  /config/profiles:
+    get:
+      summary: Declared security profiles (config profiles parity).
+      x-required-permission: admin_config
+      x-operation-id: config.profiles
+      x-rate-limit-scope: default
+      x-response-schema: ConfigProfilesResponse
+      responses:
+        '200': { description: '{profiles}' }
   /config/migrate:
     post:
       summary: >-

@@ -239,6 +239,10 @@ def _add_config_args(subparsers):
     p_cdiff.add_argument("--profile-a", required=True, help="First profile")
     p_cdiff.add_argument("--profile-b", required=True, help="Second profile")
     _add_common_args(p_cdiff, suppress_defaults=True)
+    p_cprof = p_config_sub.add_parser(
+        "profiles", help="List the declared security profiles"
+    )
+    _add_common_args(p_cprof, suppress_defaults=True)
     p_cmig = p_config_sub.add_parser("migrate", help="Migrate config to current version format")
     _add_common_args(p_cmig, suppress_defaults=True)
     p_chist = p_config_sub.add_parser(

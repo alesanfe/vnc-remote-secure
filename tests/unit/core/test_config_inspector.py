@@ -210,3 +210,35 @@ class TestSchemaCoverage:
         }
         missing = schema_keys - eff
         assert not missing, f"schema keys filtered out: {missing}"
+
+
+class TestListProfiles:
+    """GET /config/profiles + `config profiles` read model."""
+
+    def test_every_declared_profile_listed(self):
+        from vnc_remote_secure.core.config_inspector import list_profiles
+        from vnc_remote_secure.security.profiles import PROFILES
+
+        names = [p["name"] for p in list_profiles()]
+        assert names == list(PROFILES)
+
+    def test_active_marks_the_resolved_profile(self, monkeypatch):
+        from vnc_remote_secure.core.config_inspector import list_profiles
+
+        monkeypatch.setenv("SECURITY_PROFILE", "trusted-lan")
+        rows = {p["name"]: p for p in list_profiles()}
+        assert rows["trusted-lan"]["active"] is True
+        assert rows["development"]["active"] is False
+
+    def test_aliases_point_back_to_canonical(self, monkeypatch):
+        from vnc_remote_secure.core.config_inspector import list_profiles
+
+        monkeypatch.delenv("SECURITY_PROFILE", raising=False)
+        monkeypatch.delenv("VNC_REMOTE_PROFILE", raising=False)
+        rows = {p["name"]: p for p in list_profiles()}
+        # A legacy name still resolves, so the operator sees the
+        # accepted vocabulary — and 'active' follows the alias.
+        assert "home-lan" in rows["trusted-lan"]["aliases"]
+        monkeypatch.setenv("SECURITY_PROFILE", "home-lan")
+        rows = {p["name"]: p for p in list_profiles()}
+        assert rows["trusted-lan"]["active"] is True

@@ -30,6 +30,7 @@ deliberate `cli-only`/`api-only` cell).
 | `config.explain` | low | `config explain` | `GET /config/explain/{name}` | sí | `admin_config` | session | sync | `-` | yes |
 | `config.validate` | low | `config validate` | `GET /config/validate` | sí | `admin_config` | session | sync | `-` | yes |
 | `config.diff` | low | `config diff` | `GET /config/diff` | sí | `admin_config` | session | sync | `-` | yes |
+| `config.profiles` | low | `config profiles` | `GET /config/profiles` | sí | `admin_config` | session | sync | `-` | yes |
 | `config.migrate` | high | `config migrate` | `POST /config/migrate` | sí | `admin_config` | stepup-bound | sync | `config_migrate` | yes |
 | `config.history` | low | `config history` | `GET /config/history` | sí | `admin_config` | session | sync | `-` | yes |
 | `config.rollback` | high | `config rollback` | `POST /config/rollback` | sí | `admin_config` | stepup-bound | sync | `config_rollback` | yes |

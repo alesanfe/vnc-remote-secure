@@ -83,6 +83,22 @@ def _config_diff(args):
     return 0
 
 
+def _config_profiles(args):
+    """List the declared security profiles (active + aliases)."""
+    from vnc_remote_secure.engine.application import ops
+
+    result = ops.config_profiles()
+    if args.json:
+        print(json.dumps(result, indent=2))
+        return 0
+    for p in result["profiles"]:
+        marker = "*" if p.get("active") else " "
+        aliases = f" (aliases: {', '.join(p['aliases'])})" if p.get("aliases") else ""
+        print(f"{marker} {p['name']:<20} {p.get('description', '')}{aliases}")
+    print("\n* = active profile")
+    return 0
+
+
 def _config_migrate(args):
     """Migrate legacy config values to current format — delegates to
     ``core.config_migration`` (the same implementation the
@@ -165,6 +181,7 @@ def cmd_config(args):
         "explain": _config_explain,
         "validate": _config_validate,
         "diff": _config_diff,
+        "profiles": _config_profiles,
         "migrate": _config_migrate,
         "history": _config_history,
         "rollback": _config_rollback,

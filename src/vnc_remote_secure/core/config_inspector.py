@@ -24,7 +24,11 @@ from vnc_remote_secure.core.constants import (
     TIGERVNC_BASE_PORT,
     WEAK_PASSWORDS,
 )
-from vnc_remote_secure.security.profiles import _PROFILE_ALIASES, PROFILES
+from vnc_remote_secure.security.profiles import (
+    _PROFILE_ALIASES,
+    PROFILES,
+    resolve_profile,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +140,29 @@ _SERVICE_HOST_VARS = {
     "TTYD_HOST",
     "USER_UI_HOST",
 }
+
+
+def list_profiles() -> list[dict]:
+    """Catalog of the declared security profiles.
+
+    One row per canonical profile — ``active`` marks the profile the
+    live environment resolves to (after alias resolution), ``aliases``
+    lists the legacy names that still resolve to it so the UI/CLI can
+    present the full accepted vocabulary.
+    """
+    active = resolve_profile()
+    aliases_by_target: dict[str, list[str]] = {}
+    for alias, target in _PROFILE_ALIASES.items():
+        aliases_by_target.setdefault(target, []).append(alias)
+    return [
+        {
+            "name": name,
+            "description": str(body.get("description", "")),
+            "active": name == active,
+            "aliases": sorted(aliases_by_target.get(name, [])),
+        }
+        for name, body in PROFILES.items()
+    ]
 
 
 def _get_profile_values(profile_name: str) -> dict[str, str]:

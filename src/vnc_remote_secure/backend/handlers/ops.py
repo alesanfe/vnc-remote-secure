@@ -279,6 +279,17 @@ def _get_config_diff(handler, query):
         _err(handler, exc.detail or exc.code, _uc_error_status(exc))
 
 
+def _get_config_profiles(handler, query):
+    """GET /api/v1/config/profiles — the declared profile catalog."""
+    try:
+        from vnc_remote_secure.engine.application import ops
+
+        _ok(handler, ops.config_profiles())
+    except Exception as e:  # noqa: BLE001
+        log_exception(e, "api /config/profiles")
+        _err(handler, "Config profiles read failed", 500)
+
+
 def _post_config_migrate(handler, query):
     """POST /api/v1/config/migrate — {dry_run?} legacy .env renames.
     An empty body defaults to a real (non-dry-run) apply."""

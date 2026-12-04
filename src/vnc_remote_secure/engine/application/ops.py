@@ -292,6 +292,11 @@ def config_diff(profile_a: str, profile_b: str) -> dict:
     return {"a": profile_a, "b": profile_b, "diffs": stores.config_diff(profile_a, profile_b)}
 
 
+def config_profiles() -> dict:
+    """``vnc-remote config profiles`` — the declared profile catalog."""
+    return {"profiles": stores.config_profiles()}
+
+
 def config_migrate(actor: str, dry_run: bool = False, auth_ctx: dict | None = None) -> dict:
     """``vnc-remote config migrate [--dry-run]``.
 

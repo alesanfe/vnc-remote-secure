@@ -715,6 +715,13 @@ def config_effective_profile(profile_name: str | None = None) -> list:
     return compute_effective_config(profile_name=profile_name)
 
 
+def config_profiles() -> list:
+    """Declared security profiles (name/description/active/aliases)."""
+    from vnc_remote_secure.core.config_inspector import list_profiles
+
+    return list_profiles()
+
+
 def config_validate(profile_name: str | None = None) -> list:
     """Contradiction/policy findings for a named profile."""
     from vnc_remote_secure.core.config_inspector import validate_config

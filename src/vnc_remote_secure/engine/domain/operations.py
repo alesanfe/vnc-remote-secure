@@ -291,6 +291,15 @@ OPERATIONS: dict[str, OperationSpec] = {
             reversible="yes",
         ),
         _op(
+            "config.profiles",
+            "Listar perfiles de seguridad",
+            "low",
+            "admin_config",
+            cli_command="config profiles",
+            api_route="GET /config/profiles",
+            reversible="yes",
+        ),
+        _op(
             "config.migrate",
             "Migrar .env",
             "high",

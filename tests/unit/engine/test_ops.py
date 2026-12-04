@@ -234,6 +234,17 @@ def test_config_diff_requires_both(stores):
         ops.config_diff("a", "")
 
 
+def test_config_profiles_returns_catalog(stores, monkeypatch):
+    monkeypatch.setattr(
+        stores,
+        "config_profiles",
+        lambda: [{"name": "development", "active": True}],
+    )
+    out = ops.config_profiles()
+    assert out["profiles"][0]["name"] == "development"
+    assert out["profiles"][0]["active"] is True
+
+
 def test_config_migrate_dry_run_no_audit(stores, monkeypatch):
     monkeypatch.setattr(
         stores,

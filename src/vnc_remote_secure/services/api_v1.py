@@ -80,6 +80,7 @@ from vnc_remote_secure.backend.handlers.ops import (
     _get_config_effective,
     _get_config_explain,
     _get_config_history,
+    _get_config_profiles,
     _get_config_validate,
     _get_lifecycle,
     _get_secret_redact,
@@ -601,6 +602,12 @@ _ROUTES = {
     ),
     ("GET", "config/diff"): _route(
         _get_config_diff, scope="default", resp="ConfigDiffResponse", op="config.diff"
+    ),
+    ("GET", "config/profiles"): _route(
+        _get_config_profiles,
+        scope="default",
+        resp="ConfigProfilesResponse",
+        op="config.profiles",
     ),
     ("POST", "config/migrate"): _route(
         _post_config_migrate,
