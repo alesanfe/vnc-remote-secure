@@ -87,8 +87,8 @@ def test_list_dir_rejects_file_and_missing(share):
 def test_read_file_roundtrip(share):
     (share / "d").mkdir()
     (share / "d" / "note.txt").write_bytes(b"hello")
-    data, name = files.read_file("d/note.txt", "guest")
-    assert data == b"hello" and name == "note.txt"
+    data, name, total = files.read_file("d/note.txt", "guest")
+    assert data == b"hello" and name == "note.txt" and total == 5
     assert _audits()[-1][0] == "file_transfer_download"
 
 
@@ -100,11 +100,64 @@ def test_read_file_rejects_dir_and_missing(share):
         files.read_file("missing.txt", "op")
 
 
-def test_read_file_enforces_cap(share, monkeypatch):
+def test_read_file_slices_to_cap(share, monkeypatch):
+    """Files bigger than the per-request cap now return a bounded
+    first slice (resumable via offset/length) instead of failing."""
     monkeypatch.setattr(files, "MAX_FILE_BYTES", 8)
     (share / "big.bin").write_bytes(b"0123456789")
+    data, _, total = files.read_file("big.bin", "op")
+    assert data == b"01234567" and total == 10
+
+
+def test_read_file_range_slice(share):
+    (share / "f.bin").write_bytes(b"0123456789")
+    data, _, total = files.read_file("f.bin", "op", offset=4, length=3)
+    assert data == b"456" and total == 10
+    # length=None reads to end-of-cap-or-file
+    data, _, _ = files.read_file("f.bin", "op", offset=8)
+    assert data == b"89"
+
+
+def test_read_file_rejects_offset_past_end(share):
+    (share / "f.bin").write_bytes(b"abc")
     with pytest.raises(ValueError):
-        files.read_file("big.bin", "op")
+        files.read_file("f.bin", "op", offset=5)
+
+
+# --- Chunked upload ------------------------------------------------------------
+
+
+def test_write_file_chunk_stages_and_finalizes(share):
+    out = files.write_file_chunk("big.bin", b"AAAA", "op", offset=0)
+    assert out["complete"] is False and out["staged_bytes"] == 4
+    assert not (share / "big.bin").exists()  # staged, not visible yet
+    out = files.write_file_chunk("big.bin", b"BBBB", "op", offset=4, finalize=True)
+    assert out["complete"] is True and out["size"] == 8
+    assert (share / "big.bin").read_bytes() == b"AAAABBBB"
+    assert not [p for p in share.iterdir() if p.name.startswith(".upload-")]
+
+
+def test_write_file_chunk_enforces_sequential_offsets(share):
+    files.write_file_chunk("s.bin", b"AAAA", "op", offset=0)
+    with pytest.raises(ValueError):
+        files.write_file_chunk("s.bin", b"BB", "op", offset=10)
+    with pytest.raises(ValueError):
+        files.write_file_chunk("other.bin", b"BB", "op", offset=4)  # no staging open
+
+
+def test_write_file_chunk_existing_target_requires_overwrite(share):
+    (share / "t.txt").write_bytes(b"old")
+    with pytest.raises(FileExistsError):
+        files.write_file_chunk("t.txt", b"n", "op", offset=0)
+    out = files.write_file_chunk("t.txt", b"new!", "op", offset=0, finalize=True, overwrite=True)
+    assert out["complete"] and (share / "t.txt").read_bytes() == b"new!"
+
+
+def test_write_file_chunk_aggregate_cap(share, monkeypatch):
+    monkeypatch.setattr(files, "MAX_TOTAL_BYTES", 8)
+    files.write_file_chunk("agg.bin", b"AAAA", "op", offset=0)
+    with pytest.raises(ValueError):
+        files.write_file_chunk("agg.bin", b"BBBBB", "op", offset=4)
 
 
 # --- Upload --------------------------------------------------------------------

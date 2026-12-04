@@ -76,6 +76,69 @@ trusts attacker-supplied headers. Keep `TRUSTED_PROXY_IPS` tight.
 - Increase `proxy_read_timeout` for the desktop stream (sessions
   are long-lived), or the proxy will reap idle-looking VNC traffic.
 
+## SSO / forward-auth at the edge (TD-07)
+
+VNC Remote Secure deliberately ships no embedded OIDC — authentication
+is delegated to a reverse proxy (ADR-0012). The supported pattern is
+**forward-auth in front of the product's own auth**: the IdP layer
+gates the whole virtual host, and the product's session/operator auth
+still runs underneath as the authorization authority. This is
+defense-in-depth, not a bypass — never trust a proxy-injected
+`Remote-User`/`X-Forwarded-User` header to authenticate into the app.
+
+Example with Authelia (nginx `auth_request`):
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name vnc.example.com;
+
+    location /authelia {
+        internal;
+        proxy_pass http://127.0.0.1:9091/api/verify?rd=https://auth.example.com/;
+        proxy_set_header X-Original-URL $scheme://$http_host$request_uri;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Content-Length "";
+    }
+
+    location / {
+        auth_request /authelia;
+        # On 401 Authelia redirects to its portal; on 2xx the request
+        # proceeds to the product's OWN login — both gates must pass.
+        error_page 401 =302 https://auth.example.com/?rd=$scheme://$http_host$request_uri;
+
+        proxy_pass http://127.0.0.1:8443;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Do NOT forward Authelia's Remote-User into the app — the
+        # product authenticates via its own credentials/sessions.
+        proxy_set_header Remote-User "";
+        proxy_set_header Remote-Groups "";
+        proxy_read_timeout 3600s;
+    }
+}
+```
+
+Key points:
+
+- **Strip identity headers inbound**: `Remote-User ""` / `Remote-Groups ""`
+  — the app must never consume proxy-supplied identity; an attacker
+  hitting the backend directly would otherwise spoof any user.
+- **Both auth layers stay active**: Authelia/LDAP protects the edge;
+  the product's operator login, share links and ephemeral sessions
+  still enforce authorization. Disabling product auth behind the IdP
+  removes the second factor (share-link scoping, step-up grants).
+- Share links keep working — the `/share#t=` flow is below the
+  proxy layer; guests may need an IdP account too if the proxy gates
+  the whole vhost (point `auth_request` off for `/share` if guest
+  access without IdP accounts is desired).
+
+Verified topology on the reference host: Authelia + lldap on
+`auth.*` + this product's auth-gateway — two independent gates.
+
 ## Verify after deployment
 
 ```bash

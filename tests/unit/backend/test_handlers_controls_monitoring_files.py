@@ -276,7 +276,7 @@ class TestFilesHandlers:
         h = _Handler()
         with mock.patch(
             "vnc_remote_secure.engine.application.files.read_file",
-            return_value=(b"data", "report.pdf"),
+            return_value=(b"data", "report.pdf", 4),
         ):
             files_h._get_files_download(h, {"path": ["report.pdf"]})
         assert h.sent == []  # raw response, not JSON envelope

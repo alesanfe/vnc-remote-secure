@@ -559,6 +559,10 @@ export interface paths {
             parameters: {
                 query: {
                     path: string;
+                    /** @description Byte offset — resumes/streams in ≤32 MiB slices */
+                    offset?: number;
+                    /** @description Max bytes to return (capped at 32 MiB) */
+                    length?: number;
                 };
                 header?: never;
                 path?: never;
@@ -575,7 +579,16 @@ export interface paths {
                         "application/octet-stream": string;
                     };
                 };
-                /** @description Not a regular file, or over the size cap */
+                /** @description Partial slice — Content-Range carries bytes/total */
+                206: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
+                };
+                /** @description Not a regular file, or offset beyond end */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -603,7 +616,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a file (base64 JSON body, tmp+rename write)
-         * @description Guests need the file_transfer permission.
+         * @description Guests need the file_transfer permission. Single-shot by default; `offset`/`finalize` switch to chunked mode — chunks stage into a `.part` file (sequential offsets, ≤32 MiB each, ≤512 MiB total) and `finalize` promotes it into place.
          */
         post: {
             parameters: {
@@ -617,10 +630,17 @@ export interface paths {
                     "application/json": {
                         /** @description Target relative path; parent must exist */
                         path: string;
-                        /** @description Base64 payload, ≤32 MiB decoded */
+                        /** @description Base64 payload, ≤32 MiB decoded per chunk */
                         content_b64: string;
                         /** @default false */
                         overwrite?: boolean;
+                        /** @description Chunked mode: byte offset (must equal staged size) */
+                        offset?: number;
+                        /**
+                         * @description Chunked mode: promote the staged .part into place
+                         * @default false
+                         */
+                        finalize?: boolean;
                     };
                 };
             };

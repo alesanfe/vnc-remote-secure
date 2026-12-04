@@ -1609,17 +1609,36 @@ paths:
           in: query
           required: true
           schema: { type: string }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, default: 0 }
+          description: Byte offset — resumes/streams in ≤32 MiB slices
+        - name: length
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1 }
+          description: Max bytes to return (capped at 32 MiB)
       responses:
         '200':
           description: Raw bytes, Content-Disposition attachment
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
-        '400': { description: 'Not a regular file, or over the size cap' }
+        '206':
+          description: Partial slice — Content-Range carries bytes/total
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '400': { description: 'Not a regular file, or offset beyond end' }
   /files/upload:
     post:
       summary: Upload a file (base64 JSON body, tmp+rename write)
-      description: Guests need the file_transfer permission.
+      description: >-
+        Guests need the file_transfer permission. Single-shot by default;
+        `offset`/`finalize` switch to chunked mode — chunks stage into a
+        `.part` file (sequential offsets, ≤32 MiB each, ≤512 MiB total)
+        and `finalize` promotes it into place.
       x-required-permission: session
       x-csrf-required: true
       x-rate-limit-scope: files.write
@@ -1634,8 +1653,10 @@ paths:
               required: [path, content_b64]
               properties:
                 path: { type: string, description: 'Target relative path; parent must exist' }
-                content_b64: { type: string, description: 'Base64 payload, ≤32 MiB decoded' }
+                content_b64: { type: string, description: 'Base64 payload, ≤32 MiB decoded per chunk' }
                 overwrite: { type: boolean, default: false }
+                offset: { type: integer, minimum: 0, description: 'Chunked mode: byte offset (must equal staged size)' }
+                finalize: { type: boolean, default: false, description: 'Chunked mode: promote the staged .part into place' }
       responses:
         '201': { description: Written }
         '400': { description: Invalid path/payload }

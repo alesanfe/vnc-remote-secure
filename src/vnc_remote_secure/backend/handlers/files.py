@@ -76,14 +76,27 @@ def _get_files(handler, query):
 
 
 def _get_files_download(handler, query):
-    """GET /files/download?path= — raw bytes, attachment disposition."""
+    """GET /files/download?path=&offset=&length= — raw bytes, ranged.
+
+    ``offset``/``length`` make downloads resumable: each response is a
+    bounded slice (≤32 MiB) answered as 206 Partial Content with
+    Content-Range, so large files move in chunks rather than hitting
+    the old whole-file cap.
+    """
     if not _files_allowed(handler):
         return
     from vnc_remote_secure.engine.application import files
 
     rel = (query.get("path") or [""])[0]
     try:
-        data, name = files.read_file(rel, _actor_name(handler))
+        offset = int((query.get("offset") or ["0"])[0] or 0)
+        length_q = (query.get("length") or [""])[0]
+        length = int(length_q) if length_q else None
+    except ValueError:
+        _err(handler, "offset/length must be integers", 400)
+        return
+    try:
+        data, name, total = files.read_file(rel, _actor_name(handler), offset, length)
     except ValueError as exc:
         _err(handler, str(exc), 400)
         return
@@ -92,19 +105,26 @@ def _get_files_download(handler, query):
         _err(handler, "Download failed", 500)
         return
     safe_name = "".join(c for c in name if c.isalnum() or c in "._- ") or "download"
-    handler.send_response(200)
+    end = offset + len(data) - 1
+    handler.send_response(206 if offset or len(data) < total else 200)
     handler.send_header("Content-Type", "application/octet-stream")
     handler.send_header("Content-Disposition", f'attachment; filename="{safe_name}"')
+    handler.send_header("Accept-Ranges", "bytes")
+    if offset or len(data) < total:
+        handler.send_header("Content-Range", f"bytes {offset}-{end}/{total}")
     handler.send_header("Content-Length", str(len(data)))
     handler.end_headers()
     handler.wfile.write(data)
 
 
 def _post_files_upload(handler, query):
-    """POST /files/upload — {path, content_b64, overwrite?}.
+    """POST /files/upload — {path, content_b64, overwrite?, offset?, finalize?}.
 
     JSON+base64 keeps this inside the existing typed-body pipeline
     (the API surface is JSON-only; multipart would need a parser).
+    Without ``offset``/``finalize`` this is the single-shot write; with
+    them, chunks stage into a ``.part`` file — sequential, resumable,
+    promoted on ``finalize`` (see files.write_file_chunk).
     """
     if not _files_allowed(handler):
         return
@@ -122,14 +142,34 @@ def _post_files_upload(handler, query):
     except (binascii.Error, ValueError):
         _err(handler, "content_b64 must be base64", 400)
         return
+    chunked = "offset" in body or "finalize" in body
     try:
-        _ok(
-            handler,
-            files.write_file(
-                rel, data, _actor_name(handler), overwrite=bool(body.get("overwrite"))
-            ),
-            status=201,
-        )
+        offset = int(body.get("offset") or 0)
+    except (TypeError, ValueError):
+        _err(handler, "offset must be an integer", 400)
+        return
+    try:
+        if chunked:
+            _ok(
+                handler,
+                files.write_file_chunk(
+                    rel,
+                    data,
+                    _actor_name(handler),
+                    offset=offset,
+                    finalize=bool(body.get("finalize")),
+                    overwrite=bool(body.get("overwrite")),
+                ),
+                status=201,
+            )
+        else:
+            _ok(
+                handler,
+                files.write_file(
+                    rel, data, _actor_name(handler), overwrite=bool(body.get("overwrite"))
+                ),
+                status=201,
+            )
     except FileExistsError:
         _err(handler, "File already exists", 409)
     except ValueError as exc:
