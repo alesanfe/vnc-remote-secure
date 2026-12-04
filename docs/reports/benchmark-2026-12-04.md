@@ -88,6 +88,36 @@ environmental preemption, not handler cost — no in-process change
 removes it. Watch item: if stalls persist under calm load, profile
 the request auth path next.
 
+## Deep-dive on the residual tail (same day, second pass)
+
+Instrumented vmstat 1 s trace + per-request stall capture + daemon
+`/proc` state. The tail decomposes into three measured mechanisms:
+
+1. **Runqueue saturation waves.** `vmstat` shows the runnable count
+   `r` spiking to **14–20** on a 4-core host during ~10–20 s waves
+   (docker healthcheck exec storms, celery beats, flaresolverr
+   challenge windows). Any request landing in a wave queues behind
+   ~3–5 core-times → ~1 s wall.
+2. **Daemon eviction + page-in storms.** Every vnc-remote daemon
+   carries **13–38 MB in zram** (`VmSwap` vs RSS 2–36 MB) because the
+   host sits at ~70 MB free under 46 containers. landing paged in
+   ~17 MB during a single benchmark run — cold requests after idle
+   windows pay decompress+map for their working set; `si` bursts hit
+   18 MB/s and `so` bursts 13 MB/s inside the same waves.
+3. **Cross-process write contention.** `increment` on the shared
+   sqlite measured p95 9–42 ms (max 78 ms) — real but secondary;
+   contributes to mid-tail, not the ~1 s outliers.
+
+**What is NOT the cause** (ruled out by direct measurement):
+`list_share_links` 0–6 ms standalone, audit `flock` acquire p95
+0.3 ms, `_tail_state` p95 0.4 ms, single-process `increment` max 78 ms.
+
+**Options that remain** (host-level, not repo code): raise daemon
+scheduling priority (needs `CAP_SYS_NICE`/cgroup `cpu.weight` — the
+manager runs unprivileged), `mlock` the landing working set (needs
+`CAP_IPC_LOCK`), or reduce host memory pressure further so the
+daemons are not evicted between requests.
+
 ## Observations
 
 - `health/live` hits its per-IP rate limit after ~60 rapid requests —
