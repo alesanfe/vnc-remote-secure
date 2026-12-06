@@ -3,6 +3,12 @@
 This document describes the planned direction for VNC Remote Secure.
 Dates are indicative and may change based on priorities and feedback.
 
+**Last reviewed: 2026-12-06** (GOV-002). The executable 1.0 program —
+epics, tasks, priorities, gates and evidence requirements — lives in
+`docs/project/backlog-1.0.md`; the as-is capability baseline in
+`docs/project/current-capabilities.md`. This file stays the high-level
+public summary; the backlog is the operational source of truth.
+
 ## Status Legend
 
 - ✅ Done
@@ -88,7 +94,8 @@ Dates are indicative and may change based on priorities and feedback.
   path and checks manifest version, `.env` syntax, PEM certs/keys
   and JSON members; failing members reported by name only)
 - ✅ Centralized error handling with structured output
-- 📋 Service health check integration with systemd
+- 📋 Service health check integration with systemd — **the v0.3.0
+  blocker** (REL-001/REL-002 in the program backlog)
 - ✅ Per-service watchdog with auto-restart + alerting
   (`service_manager.watchdog_tick`, `HEALTHCHECK_INTERVAL`,
   `AUTO_RESTART`)
@@ -97,7 +104,10 @@ Dates are indicative and may change based on priorities and feedback.
 
 - ✅ Installation profiles (`SECURITY_PROFILE=development|trusted-lan|private-overlay|public-hardened`)
 - ✅ Session management with TTL (`session create --expires 2h`, `session revoke`)
-- 📋 Admin dashboard (authenticated, full system status)
+- ✅ Admin dashboard — React SPA console (`frontend/`, served by the
+  landing service) covering overview, operators, sessions, backups,
+  recordings, config, security, audit. **Residual**: parity/completeness
+  audit against CLI/API matrix is v0.4 scope (ADM-001/ADM-002)
 - ✅ Prometheus metrics export
 - ✅ Alert integration (`monitoring/alerts.py`: Discord webhook,
   generic JSON webhook, SMTP email — on start failure / watchdog events)
@@ -115,9 +125,40 @@ Dates are indicative and may change based on priorities and feedback.
 - 💡 Compatibility matrix (tested platforms/versions)
 - ✅ Migration guide between versions
 
-## v1.0.0 — Production Ready
+## Path to v1.0.0 — milestone plan (2026-12 revision)
 
-- 💡 Full security audit (external)
+The detailed executable backlog (epics GOV/REL/ADM/PKG/SEC/DR/OPS/OBS/QA/
+DOC/UX/A11Y/FREEZE/RC/RELEASE, priorities P0–P3, per-milestone gates) is
+`docs/project/backlog-1.0.md`. Summary:
+
+- **v0.3.0 — Reliability**: systemd health integration, watchdog hardening,
+  selective service deployment, VNC/terminal/nginx regression closure,
+  doctor/status stabilization, backup-verify-restore evidence,
+  upgrade+rollback 0.2→0.3. *Gate: zero P0/P1 regressions, signed tag.*
+- **v0.4.0 — Administration**: CLI/API/UI parity matrix, React console audit,
+  OpenAPI as enforced contract, shared error model, DNS provider abstraction,
+  Authelia forward-auth reference deployment, API/CLI compatibility policies.
+- **v0.5.0 — Distribution**: .deb (amd64+arm64), reproducible tarball,
+  Ansible role, unattended install/upgrade, frontend reproducible build,
+  compatibility matrix, clean-host install E2E.
+- **v0.6.0 — Security**: formal threat model refresh, external audit
+  (TD-17 closure), findings remediation + retest, supply-chain verification.
+  *Gate: zero critical/high open.*
+- **v0.7.0 — Operations**: SLO/RTO/RPO measured, disaster drills on clean
+  hosts, runbooks validated, structured logging, metrics + alerts end-to-end,
+  coverage ramp toward 85%.
+- **v0.8.0 — Documentation/UX**: versioned docs site, installation/admin/
+  security/troubleshooting guides, first-access and long-operation UX,
+  WCAG 2.1 AA basics.
+- **v0.9.0/RC — Freeze**: contract inventory frozen (API, CLI, env, backup,
+  shared-state, audit, .vrsrec formats), upgrade matrix from two minors,
+  soak ≥24h, chaos/fault injection, bug bar zero P0/P1.
+- **v1.0.0 — Production Ready**: Go/No-Go review, clean-host validation of
+  the shipped artifact, signed tag, post-release vigilance window.
+
+### v1.0.0 hard requirements (already met ✓ / pending 💡)
+
+- 💡 Full security audit (external) — **the critical-path blocker (TD-17)**
 - ✅ Performance benchmarks — storage internals (`tools/perf_benchmark.py`,
   posture-assessment-2026-11-27 Pass 23) + service-level HTTP latency
   vs SLO (`tools/http_benchmark.py`, `docs/reports/benchmark-2026-12-04.md`)
@@ -126,7 +167,8 @@ Dates are indicative and may change based on priorities and feedback.
 - 💡 Documentation site (MkDocs or Docusaurus)
 - ✅ API documentation for health endpoint
 - ✅ Monitoring runbook
-- 💡 Disaster recovery procedures
+- 💡 Disaster recovery procedures — drills defined + first drill passed
+  (D2, 2026-11-27); clean-host restore drill still owed
 
 ## Beyond 1.0 — Under consideration
 
