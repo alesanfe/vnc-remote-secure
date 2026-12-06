@@ -105,15 +105,71 @@ def _decompress_to_tar(src: str, work_dir: str) -> str:
         raise
 
 
+def _iter_backup_files(paths):
+    """Yield (src_path, arcname) for every file that will be archived.
+
+    Expands directories the same way ``tar.add(recursive=True)`` would,
+    applying the same ``.log`` exclusion — but explicitly, so each
+    file's content can be checksummed for the manifest.
+    """
+    for src, arcname in paths:
+        if not os.path.exists(src):
+            continue
+        if os.path.isfile(src) or os.path.islink(src):
+            if not arcname.endswith(".log"):
+                yield src, arcname
+            continue
+        for root, dirs, files in os.walk(src):
+            dirs.sort()
+            for fname in sorted(files):
+                full = os.path.join(root, fname)
+                rel = os.path.relpath(full, src)
+                arc = os.path.join(arcname, rel) if rel != "." else arcname
+                arc = arc.replace(os.sep, "/")
+                if arc.endswith(".log"):
+                    continue
+                yield full, arc
+
+
+def _sha256_file(path: str) -> str:
+    import hashlib
+
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def _write_backup_tar(tmp_tar: str, paths, manifest: dict, state: dict):
     """Write the tar.zst archive — zstd compression streamed under
     tarfile; ``dereference=True`` stores the CONTENT of symlinked
     files (e.g. Let's Encrypt links) instead of link members, which
-    restore's ``filter='data'`` rejects anyway."""
+    restore's ``filter='data'`` rejects anyway.
+
+    REL-009: every file's sha256 goes into the manifest BEFORE the tar
+    is written (the stream is write-once), so verify can detect missing,
+    corrupted and unexpected members instead of trusting the archive
+    shape. Note the inherent TOCTOU window: a file mutated mid-backup
+    can mismatch its checksum — consistent backups need services
+    quiesced (see docs/runbook/backup.md).
+    """
     import io
     import json as _json
 
     import zstandard
+
+    file_list = list(_iter_backup_files(paths))
+    checksums = {}
+    for src, arc in file_list:
+        try:
+            checksums[arc] = _sha256_file(src)
+        except OSError:
+            # Unreadable file: it would have been skipped silently by
+            # tar before — keep it out of BOTH the checksum map and the
+            # archive so verify stays consistent.
+            continue
+    manifest["files"] = checksums
 
     with open(tmp_tar, "wb") as fh:
         cctx = zstandard.ZstdCompressor(level=3)
@@ -130,14 +186,13 @@ def _write_backup_tar(tmp_tar: str, paths, manifest: dict, state: dict):
                 state_info.size = len(state_bytes)
                 state_info.mtime = time.time()
                 tar.addfile(state_info, io.BytesIO(state_bytes))
-                for src, arcname in paths:
-                    if os.path.exists(src):
-                        tar.add(
-                            src,
-                            arcname=arcname,
-                            recursive=True,
-                            filter=lambda info: None if info.name.endswith(".log") else info,
-                        )
+                for src, arc in file_list:
+                    if arc not in checksums:
+                        continue
+                    # Directories are implicit in the file paths — adding
+                    # files individually is exactly equivalent for the
+                    # restore copy phase while giving per-file control.
+                    tar.add(src, arcname=arc, recursive=False)
 
 
 def _get_backup_key(salt: bytes | None = None, iterations: int = 600000):
@@ -724,12 +779,64 @@ def _restore_service_state(temp_dir) -> None:
         logger.debug("Could not restore service state: %s", e)
 
 
+def _snapshot_pre_restore(temp_dir, project_root) -> str | None:
+    """Copy every live file the restore is about to overwrite into
+    ``backups/pre-restore-<ts>/`` — REL-009 interrupted/wrong-restore
+    recovery for everything BEYOND .env (which the config-history
+    sidecar already covers).
+
+    Only files that actually exist at the destination are snapshotted,
+    so the cost is bounded by what the backup would overwrite — never
+    by the size of the live data dir. Returns the snapshot dir or None.
+    """
+    import time as _time
+
+    dest_roots = {
+        ".env": os.path.join(project_root, ".env"),
+        "config": str(get_config_dir()),
+        "data": str(get_data_dir()),
+        "logs": str(get_log_dir()),
+    }
+    snap = os.path.join(project_root, "backups", f"pre-restore-{int(_time.time())}")
+    copied = 0
+    for arc_root, live_root in dest_roots.items():
+        src_base = os.path.join(temp_dir, arc_root)
+        if arc_root == ".env":
+            if os.path.isfile(src_base) and os.path.isfile(live_root):
+                os.makedirs(os.path.join(snap, ".env.d"), exist_ok=True)
+                shutil.copy2(live_root, os.path.join(snap, ".env.d", ".env"))
+                copied += 1
+            continue
+        if not os.path.isdir(src_base):
+            continue
+        for root, _dirs, files in os.walk(src_base):
+            for item in files:
+                rel = os.path.relpath(os.path.join(root, item), src_base)
+                live_file = os.path.join(live_root, rel)
+                if os.path.isfile(live_file):
+                    dst = os.path.join(snap, arc_root, rel)
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    try:
+                        shutil.copy2(live_file, dst)
+                        copied += 1
+                    except OSError:
+                        pass
+    if not copied:
+        shutil.rmtree(snap, ignore_errors=True)
+        return None
+    with suppress(OSError):
+        os.chmod(snap, 0o700)
+    logger.info("Pre-restore snapshot of %d file(s) at %s", copied, snap)
+    return snap
+
+
 def _copy_restored_tree(temp_dir, project_root):
     """Copy the extracted backup tree into its live destinations."""
     from vnc_remote_secure.core.test_isolation import guard_write
 
     guard_write(os.path.join(project_root, ".env"), "backup restore")
     _snapshot_env_history(temp_dir, project_root)
+    _snapshot_pre_restore(temp_dir, project_root)
     # Restore .env
     env_src = os.path.join(temp_dir, ".env")
     if os.path.isfile(env_src):
@@ -895,6 +1002,50 @@ def _deep_check_tree(temp_dir: str) -> tuple[bool, dict]:
         # Backups predating the manifest have nothing to validate —
         # note its absence without failing.
         checks["manifest"] = {"ok": True, "present": False}
+
+    # REL-009 — per-file integrity: backups written with format v2+
+    # carry sha256 per member in manifest["files"]. Missing members,
+    # content mismatch (truncation/corruption) and unexpected extras
+    # are all detected instead of trusted. Legacy backups without the
+    # map skip cleanly.
+    try:
+        import json as _json2
+
+        with open(manifest_path, encoding="utf-8") as mf:
+            _man = _json2.load(mf)
+        expected = _man.get("files") or {}
+    except (ValueError, OSError):
+        expected = {}
+    if expected:
+        missing, mismatch = [], []
+        for arc, want in expected.items():
+            fp = os.path.join(temp_dir, arc)
+            if not os.path.isfile(fp):
+                missing.append(arc)
+                continue
+            try:
+                if _sha256_file(fp) != want:
+                    mismatch.append(arc)
+            except OSError:
+                missing.append(arc)
+        special = {"backup-manifest.json", "service_state.json"}
+        extra = []
+        for root, _dirs, files in os.walk(temp_dir):
+            for item in files:
+                rel = os.path.relpath(os.path.join(root, item), temp_dir).replace(os.sep, "/")
+                if rel not in expected and rel not in special:
+                    extra.append(rel)
+        if missing or mismatch:
+            ok = False
+        checks["checksums"] = {
+            "ok": not missing and not mismatch,
+            "checked": len(expected),
+            "missing": missing[:20],
+            "mismatch": mismatch[:20],
+            "extra": extra[:20],
+        }
+    else:
+        checks["checksums"] = {"ok": True, "skipped": "no checksum map (legacy backup)"}
 
     env_re = _re.compile(r"^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=")
     bad_env = []
