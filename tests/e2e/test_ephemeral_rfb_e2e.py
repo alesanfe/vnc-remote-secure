@@ -163,16 +163,46 @@ class _FakeRfbServer(threading.Thread):
 
     def run(self):
         srv = self._srv
-        try:
-            conn, _ = srv.accept()
-        except OSError:
-            srv.close()
-            return
+        # Accept in a loop: under full-suite load a previous test's
+        # dying websockify can complete an in-flight connect to a port
+        # number the OS has already reissued to THIS server. That stale
+        # peer closes instantly — if the first accept were final, the
+        # listener would close with it and the real websockify would get
+        # connection-refused (the 'socket closed before banner' flake).
+        # A stale peer reveals itself by never answering the banner, so
+        # only a connection that speaks RFB back is the real client.
+        deadline = time.time() + 120
+        conn = None
+        while time.time() < deadline:
+            try:
+                srv.settimeout(max(1.0, deadline - time.time()))
+                cand, _ = srv.accept()
+            except OSError:
+                break
+            cand.settimeout(20)
+            try:
+                cand.sendall(b"RFB 003.008\n")
+                version = cand.recv(12)  # real clients answer promptly
+                if len(version) == 12:
+                    conn = cand
+                    break
+            except socket.timeout:
+                # Open but silent after 20s: a dying stale peer would
+                # have reset/EOF'd fast, so this is almost certainly a
+                # REAL client starved of CPU mid-relay — keep it and let
+                # the handshake phase below wait the full 60s.
+                conn = cand
+                break
+            except OSError:
+                pass
+            cand.close()  # stale/bogus peer — keep listening for the real one
         srv.close()
+        if conn is None:
+            return
         conn.settimeout(60)
         try:
-            conn.sendall(b"RFB 003.008\n")
-            conn.recv(12)  # client version
+            # Banner+version already exchanged in the accept loop; the
+            # remaining steps mirror a stock RFB 3.8 None-security session.
             conn.sendall(b"\x01\x01")  # 1 sectype: None(1)
             conn.recv(1)  # chosen sectype
             conn.sendall(b"\x00\x00\x00\x00")  # SecurityResult OK
@@ -301,6 +331,34 @@ def stack(tmp_path, monkeypatch):
             f.close()
 
 
+class _BufferedSocket:
+    """Socket facade that serves prebuffered bytes before reading.
+
+    The HTTP upgrade response and the first WebSocket frame can arrive
+    COALESCED in one TCP segment when the server writes them back to
+    back — exactly what CPU starvation does to the relay chain. A raw
+    ``recv`` while parsing headers then swallows the RFB banner frame
+    and every later assertion desyncs by one message (the '\\x01\\x01
+    instead of RFB 003.008' flake — a test-harness bug, never the
+    product). This wrapper feeds the leftover bytes back into the
+    stream before touching the real socket.
+    """
+
+    def __init__(self, sock: socket.socket, prebuffer: bytes):
+        self._sock = sock
+        self._pre = bytearray(prebuffer)
+
+    def recv(self, n: int) -> bytes:
+        if self._pre:
+            out = bytes(self._pre[:n])
+            del self._pre[:n]
+            return out
+        return self._sock.recv(n)
+
+    def __getattr__(self, name):  # sendall, close, settimeout, ...
+        return getattr(self._sock, name)
+
+
 def _ws_upgrade(port: int, cookie: str = "", bearer: str = ""):
     """Open a raw WebSocket upgrade to /websockify; returns socket."""
     key = base64.b64encode(os.urandom(16)).decode()
@@ -322,14 +380,18 @@ def _ws_upgrade(port: int, cookie: str = "", bearer: str = ""):
     # Windows CI runners can take >10 s for novnc to answer the upgrade
     sock.settimeout(30)
     sock.sendall(("\r\n".join(headers) + "\r\n\r\n").encode())
-    # Read response headers
+    # Read response headers — keeping whatever follows the terminator:
+    # those bytes are already WebSocket stream (see _BufferedSocket).
     buf = b""
     while b"\r\n\r\n" not in buf:
         chunk = sock.recv(4096)
         if not chunk:
             break
         buf += chunk
-    status = buf.split(b"\r\n", 1)[0]
+    head, _, leftover = buf.partition(b"\r\n\r\n")
+    status = head.split(b"\r\n", 1)[0]
+    if leftover:
+        sock = _BufferedSocket(sock, leftover)
     return sock, status
 
 
