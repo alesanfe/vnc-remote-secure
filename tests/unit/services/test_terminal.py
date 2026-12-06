@@ -763,3 +763,73 @@ class TestBasicAuthGate:
         src = inspect.getsource(term)
         assert "/xterm/" not in src
         assert "static/xterm" not in src
+
+
+class TestWebSocketAsgiLifecycle:
+    """Regression tests for the pre-accept close race.
+
+    Closing through ``run_coroutine_threadsafe`` and returning immediately
+    made uvicorn finish the ASGI app without a websocket response. The
+    visible symptom was HTTP 500 on /terminal/ws instead of a clean 1008
+    policy close.
+    """
+
+    def test_rejected_upgrade_is_clean_1008_not_500(self, monkeypatch):
+        import pytest
+        from fastapi.testclient import TestClient
+        from starlette.websockets import WebSocketDisconnect
+
+        from vnc_remote_secure.services import terminal as term
+
+        monkeypatch.setenv("TERMINAL_BASIC_AUTH", "false")
+        monkeypatch.setattr(term, "_is_origin_allowed", lambda origin: True)
+        client = TestClient(term.make_app(), raise_server_exceptions=False)
+        with pytest.raises(WebSocketDisconnect) as exc:
+            with client.websocket_connect(
+                "/ws", headers={"Origin": "https://vnc.alesanfe.duckdns.org"}
+            ):
+                pass
+        assert exc.value.code == 1008
+        assert exc.value.reason == "Basic auth disabled"
+
+    def test_operator_step_up_is_consumed_exactly_once(self, monkeypatch):
+        """The route authenticates once; open() must not consume the
+        single-use step-up grant a second time."""
+        from fastapi.testclient import TestClient
+
+        from vnc_remote_secure.security import audit
+        from vnc_remote_secure.security import auth_gateway as gw
+        from vnc_remote_secure.security import auth_policy as ap
+        from vnc_remote_secure.security import step_up_auth as su
+        from vnc_remote_secure.security import websocket_registry as wr
+        from vnc_remote_secure.services import terminal as term
+
+        calls = []
+        monkeypatch.setattr(term, "_is_origin_allowed", lambda origin: True)
+        monkeypatch.setattr(gw, "check_websocket_upgrade", lambda **kw: (True, "OK"))
+        monkeypatch.setattr(gw, "check_authenticated", lambda c, b: (True, "admin"))
+        monkeypatch.setattr(
+            su, "consume_step_up", lambda *a, **kw: calls.append((a, kw)) or True
+        )
+        monkeypatch.setattr(gw, "register_websocket_connection", lambda *a, **kw: 9)
+        monkeypatch.setattr(wr, "start_revocation_watcher", lambda *a, **kw: None)
+        monkeypatch.setattr(ap, "auth_context_for", lambda sid: {})
+        monkeypatch.setattr(ap, "session_id_for_cookie", lambda cookie: cookie)
+
+        class _Decision:
+            allowed = True
+            reason_code = "ok"
+
+        monkeypatch.setattr(ap, "evaluate", lambda *a, **kw: _Decision())
+        monkeypatch.setattr(audit, "audit_event", lambda *a, **kw: None)
+
+        client = TestClient(term.make_app(), raise_server_exceptions=False)
+        with client.websocket_connect(
+            "/ws",
+            headers={
+                "Origin": "https://vnc.alesanfe.duckdns.org",
+                "Cookie": "vnc_session=op-sess; vnc_op=op-sid",
+            },
+        ):
+            pass
+        assert len(calls) == 1

@@ -401,6 +401,18 @@ class TerminalWebSocket:
         loop = self._loop
         if ws is None or loop is None:
             return
+        # Before accept, close must be awaited by the ASGI handler itself.
+        # Scheduling it here only queues a coroutine on the same loop; the
+        # auth method then returns immediately, uvicorn sees the app finish
+        # without a websocket response and reports a spurious HTTP 500.
+        try:
+            from starlette.websockets import WebSocketState
+
+            if getattr(ws, "client_state", None) == WebSocketState.CONNECTING:
+                self._close_before_accept = (code, reason)
+                return None
+        except Exception:  # noqa: BLE001 - non-Starlette test doubles
+            pass
         fut = asyncio.run_coroutine_threadsafe(ws.close(code=code, reason=reason), loop)
 
         def _discard(f):
@@ -532,9 +544,6 @@ class TerminalWebSocket:
 
     def open(self):
         """Open."""
-        if not self._authenticate():
-            return
-
         self.current_process = None
         import time as _time
 
@@ -1076,6 +1085,10 @@ def make_app():
         # Auth runs BEFORE accept — a rejected upgrade must not look
         # like an open socket to the client.
         if not session._authenticate():
+            code, reason = getattr(
+                session, "_close_before_accept", (1008, "Unauthorized")
+            )
+            await websocket.close(code=code, reason=reason)
             return
         await websocket.accept()
         loop = asyncio.get_running_loop()

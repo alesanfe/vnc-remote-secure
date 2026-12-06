@@ -388,7 +388,21 @@ def _autologin_webutil(root: str):
         "    if (_vrsAuto[name] !== undefined) defVal = _vrsAuto[name];\n"
         f"    {anchor}"
     )
-    return src.replace(anchor, inject)
+    heartbeat = """
+;(() => {
+  // RFB traffic cannot emit Set-Cookie. This authenticated beat keeps
+  // last_seen current while the desktop is open; the absolute session
+  // lifetime cap still applies server-side.
+  const refreshUrl = new URL('session-refresh', window.location.href);
+  const beat = () => fetch(refreshUrl, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+  }).catch(() => {});
+  beat();
+  window.setInterval(beat, 4 * 60 * 1000);
+})();
+"""
+    return src.replace(anchor, inject) + heartbeat
 
 
 def make_app(novnc_dir: str | None = None):
@@ -444,6 +458,46 @@ def make_app(novnc_dir: str | None = None):
             )
         if resp.headers.get("X-Frame-Options") == "DENY":
             resp.headers["X-Frame-Options"] = "SAMEORIGIN"
+        return resp
+
+    @app.get("/session-refresh")
+    def session_refresh(request: Request):
+        """Refresh the sliding operator-service session cookie.
+
+        RFB traffic runs over a long-lived WebSocket and therefore never
+        receives Set-Cookie. The injected noVNC heartbeat calls this
+        endpoint periodically so active desktop use advances ``last_seen``
+        exactly like ordinary authenticated HTTP activity.
+        """
+        client_ip = _client_ip(request.headers, request.client)
+        allowed, reason = _check_novnc_auth(request.headers, client_ip)
+        if not allowed:
+            return _unauthorized(reason)
+        cookies = _parse_cookies(request.headers.get("cookie", ""))
+        raw = cookies.get("vnc_session", "")
+        new_value = None
+        if raw:
+            from vnc_remote_secure.security.sessions import refresh_session_cookie
+
+            new_value = refresh_session_cookie(raw)
+        refreshed = bool(new_value)
+        resp = JSONResponse(
+            {"ok": True, "refreshed": refreshed},
+            headers={"Cache-Control": "no-store"},
+        )
+        if new_value:
+            secure = (
+                request.url.scheme == "https"
+                or request.headers.get("x-forwarded-proto", "") == "https"
+            )
+            resp.set_cookie(
+                "vnc_session",
+                new_value,
+                path="/",
+                httponly=True,
+                secure=secure,
+                samesite="strict",
+            )
         return resp
 
     @app.websocket("/websockify")

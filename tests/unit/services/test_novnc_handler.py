@@ -106,3 +106,48 @@ def test_traversal_does_not_escape_root(novnc_server):
         novnc_server, "/..%2f..%2fetc%2fpasswd", headers={"Cookie": "vnc_session=good"}
     )
     assert status in (400, 404)
+
+
+def test_session_refresh_requires_auth(novnc_server):
+    status, _, body = _req(novnc_server, "/session-refresh")
+    assert status == 401
+    assert b"unauthorized" in body
+
+
+def test_session_refresh_reissues_cookie(novnc_server, monkeypatch):
+    """The desktop heartbeat must advance the sliding session and keep
+    the hardened cookie attributes (Secure behind the HTTPS proxy)."""
+    from vnc_remote_secure.security import sessions
+
+    monkeypatch.setattr(sessions, "refresh_session_cookie", lambda raw: "fresh-token")
+    status, headers, body = _req(
+        novnc_server,
+        "/session-refresh",
+        headers={
+            "Cookie": "vnc_session=good",
+            "X-Forwarded-Proto": "https",
+        },
+    )
+    assert status == 200
+    assert b'"refreshed":true' in body
+    cookie = headers.get("set-cookie", "")
+    assert "vnc_session=fresh-token" in cookie
+    assert "HttpOnly" in cookie
+    assert "Secure" in cookie
+    assert "samesite=strict" in cookie.lower()
+
+
+def test_autologin_webutil_includes_session_heartbeat(tmp_path, monkeypatch):
+    """The served webutil patch carries the reconnect-safe session beat."""
+    monkeypatch.setenv("VNC_PASSWORD", "secret")
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "webutil.js").write_text(
+        "export function getConfigVar(name, defVal) {\n"
+        "const val = getHashVar(name);\n"
+        "return val || defVal;\n"
+        "}\n"
+    )
+    patched = novnc._autologin_webutil(str(tmp_path))
+    assert "session-refresh" in patched
+    assert "setInterval" in patched
+    assert "credentials: 'same-origin'" in patched
