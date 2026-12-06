@@ -70,6 +70,21 @@ def _ws_send(sock: socket.socket, payload: bytes):
     sock.sendall(bytes(header) + masked)
 
 
+def _ws_pong(sock: socket.socket, payload: bytes):
+    """Send a masked pong frame echoing the ping payload."""
+    header = bytearray([0x8A])  # FIN + opcode 0xA
+    n = len(payload)
+    if n < 126:
+        header.append(0x80 | n)
+    else:
+        header.append(0x80 | 126)
+        header += struct.pack(">H", n)
+    mask = os.urandom(4)
+    header += mask
+    masked = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+    sock.sendall(bytes(header) + masked)
+
+
 def _recv_exact(sock: socket.socket, n: int) -> bytes:
     buf = b""
     while len(buf) < n:
@@ -99,12 +114,22 @@ def _ws_recv(sock: socket.socket) -> bytes:
         else:
             data = _recv_exact(sock, length)
         if opcode == 0x8:
-            raise ConnectionError("WS close frame")
+            code = struct.unpack(">H", data[:2])[0] if len(data) >= 2 else None
+            raise ConnectionError(f"WS close frame code={code} reason={data[2:]!r}")
+        if opcode == 0x9:
+            # REL-004 flake fix: answer keepalive pings. Uvicorn pings
+            # every 20s and reaps after another 20s without pong — a
+            # client that ignores pings is torn down at exactly 40s
+            # whenever the RFB chain stalls under CPU starvation (the
+            # '1011 keepalive ping timeout' flake). Browsers pong
+            # automatically; this raw client must do it by hand.
+            _ws_pong(sock, data)
+            continue
         if opcode in (0x0, 0x1, 0x2):
             payload += data
             if fin:
                 return payload
-        # ping/pong ignored for this test
+        # pong frames need no action
 
 
 class _FakeRfbServer(threading.Thread):
@@ -116,20 +141,35 @@ class _FakeRfbServer(threading.Thread):
         self.received = bytearray()
         self._lock = threading.Lock()
         self.handshake_done = threading.Event()
+        # REL-004 flake fix: bind+listen SYNCHRONOUSLY in the constructor.
+        # Previously this happened inside run(), so under full-suite CPU
+        # load the thread could be scheduled late — websockify then hit
+        # connection-refused on the RFB port and tore down the client
+        # WebSocket before the handshake ('socket closed' in _ws_recv).
+        # The port cannot be probe-waited either (the server accepts
+        # exactly one connection, ever), so the constructor itself must
+        # guarantee the listener exists before start() returns.
+        self._srv = socket.socket()
+        self._srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._srv.bind(("127.0.0.1", self.port))
+        self._srv.listen(4)
+        # Generous accept timeout: under full-suite CPU starvation the
+        # websockify+novnc subprocesses can take tens of seconds to
+        # start and connect. 20s was the second flake vector — accept()
+        # timed out before the chain arrived, the listener closed and
+        # websockify got connection-refused. The thread is a daemon and
+        # the fixture teardown never joins it, so a long wait is free.
+        self._srv.settimeout(120)
 
     def run(self):
-        srv = socket.socket()
-        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        srv.bind(("127.0.0.1", self.port))
-        srv.listen(4)
-        srv.settimeout(20)
+        srv = self._srv
         try:
             conn, _ = srv.accept()
         except OSError:
             srv.close()
             return
         srv.close()
-        conn.settimeout(20)
+        conn.settimeout(60)
         try:
             conn.sendall(b"RFB 003.008\n")
             conn.recv(12)  # client version

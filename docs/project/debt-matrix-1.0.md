@@ -18,7 +18,7 @@ Coste: S (<1d) M (1-3d) L (>3d).
 
 | Test | Síntoma | Estado |
 |------|---------|--------|
-| `tests/e2e/test_ephemeral_rfb_e2e.py::test_control_ephemeral_key_events_forwarded` | `ConnectionError` en `_ws_recv` durante handshake RFB **solo bajo carga de suite completa**; pasa 4/4 en aislamiento. Reproducido en suites REL-001 y REL-002 (preexistente a ambos cambios) | Investigación pendiente en REL-004 — probable timing/timeout del fake RFB server bajo CPU saturada |
+| ~~`tests/e2e/test_ephemeral_rfb_e2e.py`~~ | ~~flake bajo carga~~ | **RESUELTO** — causa raíz: el cliente WS raw del test ignoraba pings keepalive en vez de responder pong; uvicorn cerraba a los 40s exactos (`1011 keepalive ping timeout`). Además bind asíncrono del fake RFB y accept timeout corto. Fix validado: suite completa 165/165 con el e2e en 6s |
 
 ## Reglas de mantenimiento (del backlog GOV-005)
 
