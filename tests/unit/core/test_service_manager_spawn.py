@@ -313,7 +313,10 @@ class TestAutoRestartDead:
 
     def test_throttled_service_not_restarted(self, monkeypatch):
         monkeypatch.setattr(sm, "_restart_history", {})
-        monkeypatch.setattr(sm, "_restart_allowed", lambda s, n: False)
+        # REL-002: the flat-cap gate is what suppression-alert semantics
+        # attach to; the composite _restart_allowed is no longer what
+        # _auto_restart_dead consults for the throttled decision.
+        monkeypatch.setattr(sm, "_flat_cap_exceeded", lambda s, n: True)
         monkeypatch.setattr(sm, "_metric", lambda *a: None)
         monkeypatch.setattr(sm, "_alert_throttled", lambda t: None)
         monkeypatch.setattr(sm, "_start_service", lambda s, c: pytest.fail("must not start"))

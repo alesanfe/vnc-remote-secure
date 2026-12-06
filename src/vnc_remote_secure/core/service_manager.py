@@ -797,6 +797,37 @@ def stop_all(force: bool = False) -> dict:
         return results
 
 
+def restart_service(service: str, config: dict | None = None) -> int | None:
+    """Restart ONE service in place — REL-003 selective deployment.
+
+    Unlike ``restart_all`` this never touches sibling services: a
+    terminal fix must not bounce the VNC desktop out from under active
+    sessions. Returns the new PID, or None on failure.
+    """
+    if config is None:
+        config = get_config()
+    if service not in _service_port_map(config):
+        logger.warning("restart_service: unknown service %s", service)
+        return None
+    with _GlobalLock() as lock:
+        if not lock.acquired:
+            logger.warning(
+                "Another instance is managing services; cannot restart %s", service
+            )
+            return None
+        pid = _read_pid(service)
+        if pid and _pid_alive(pid):
+            _kill_pid(pid, service=service)
+            if service == "vnc":
+                _sweep_vnc_desktop_processes()
+        _clear_pid(service)
+        new_pid = _start_service(service, config)
+        _audit_lifecycle(
+            "service_restart" if new_pid else "service_restart_failed", service, new_pid
+        )
+        return new_pid
+
+
 def restart_all(config: dict | None = None) -> dict:
     """Stop all services, clean up, then start them again.
 
@@ -920,6 +951,32 @@ _RESTART_WINDOW_S = 600
 _RESTART_MAX = 5
 _restart_history: dict = {}
 
+# REL-002 — recovery matrix: service -> restart policy. ``depends_on``
+# lists services that must be alive for a restart to be worthwhile —
+# respawning websockify while the vnc backend is down only adds churn
+# (it would flap against a dead upstream), so the watchdog waits for
+# the dependency instead. Unknown services default to no dependencies.
+_RECOVERY_MATRIX = {
+    "vnc": {"depends_on": (), "critical": True},
+    "terminal": {"depends_on": (), "critical": True},
+    "websockify": {"depends_on": ("vnc",), "critical": True},
+    "novnc": {"depends_on": ("websockify",), "critical": True},
+    "health": {"depends_on": (), "critical": False},
+    "landing": {"depends_on": (), "critical": False},
+    "nginx": {"depends_on": (), "critical": False},
+}
+
+# REL-002 — exponential backoff on top of the flat window cap above.
+# Consecutive FAILURES (a restart whose spawn returned no pid) push the
+# next eligible restart out geometrically: a service that cannot start
+# because its backing binary/config is broken must not be respawned at
+# every tick. A successful spawn resets the counter. The flat
+# _RESTART_MAX/_RESTART_WINDOW_S cap stays as the outer safety net.
+_BACKOFF_BASE_S = 30
+_BACKOFF_CAP_S = 600
+# service -> {"failures": int, "next_at": float (monotonic)}
+_restart_backoff: dict = {}
+
 # Services currently in the restart-suppressed state (alert once on
 # entry, not every tick).
 _last_throttled: set = set()
@@ -977,11 +1034,64 @@ def last_watchdog_dead() -> frozenset:
     return frozenset(_last_watchdog_dead)
 
 
-def _restart_allowed(service: str, now: float) -> bool:
-    """Return True if ``service`` may be auto-restarted (rate-limited)."""
+def _flat_cap_exceeded(service: str, now: float) -> bool:
+    """True when the service exhausted its restart budget for the window.
+
+    This is the severe gate: it means the service spawns fine but keeps
+    dying — retrying harder fixes nothing, so the watchdog suppresses
+    restarts and pages the operator once.
+    """
     hist = [t for t in _restart_history.get(service, []) if now - t < _RESTART_WINDOW_S]
     _restart_history[service] = hist
-    return len(hist) < _RESTART_MAX
+    return len(hist) >= _RESTART_MAX
+
+
+def _in_backoff(service: str, now: float) -> bool:
+    """True while a failed-spawn backoff is still cooling down.
+
+    Unlike the flat cap this is a PLANNED wait, not a suppression: the
+    service becomes eligible again on its own and no alert should fire.
+    """
+    backoff = _restart_backoff.get(service)
+    return bool(backoff and now < backoff.get("next_at", 0))
+
+
+def _restart_allowed(service: str, now: float) -> bool:
+    """Return True if ``service`` may be auto-restarted (rate-limited).
+
+    Two gates, both must pass:
+
+    - flat window cap: at most _RESTART_MAX attempts per _RESTART_WINDOW_S
+      (guards against tight crash loops of a service that spawns fine
+      but dies quickly);
+    - exponential backoff: after each FAILED spawn the next attempt is
+      delayed geometrically (guards against respawn churn of a service
+      that cannot even start).
+    """
+    if _flat_cap_exceeded(service, now):
+        return False
+    return not _in_backoff(service, now)
+
+
+def _backoff_delay(failures: int) -> float:
+    """Geometric delay for the given consecutive-failure count."""
+    return min(_BACKOFF_BASE_S * (2 ** max(failures - 1, 0)), _BACKOFF_CAP_S)
+
+
+def _record_restart_outcome(service: str, now: float, pid) -> None:
+    """Feed the spawn result into the backoff state.
+
+    ``pid`` truthy means the service spawned: clear the failure state.
+    Falsy means even the spawn failed — the fastest possible churn —
+    so push the next eligible attempt out geometrically.
+    """
+    state = _restart_backoff.setdefault(service, {"failures": 0, "next_at": 0.0})
+    if pid:
+        state["failures"] = 0
+        state["next_at"] = 0.0
+        return
+    state["failures"] = int(state.get("failures", 0)) + 1
+    state["next_at"] = now + _backoff_delay(state["failures"])
 
 
 def _record_restart(service: str, now: float) -> None:
@@ -1065,15 +1175,63 @@ def _find_dead_services(config: dict) -> list:
     return dead
 
 
+def _dependency_blocked(service: str, dead: set) -> str | None:
+    """Name of a dead dependency blocking ``service``'s restart, or None.
+
+    REL-002 — restarting a service whose upstream is dead is pure churn:
+    websockify respawned against a dead vnc backend flaps every tick
+    without ever serving a byte. The watchdog restarts the dependency
+    first; the dependent becomes eligible on the next tick once the
+    dependency is alive again.
+    """
+    deps = _RECOVERY_MATRIX.get(service, {}).get("depends_on", ())
+    for dep in deps:
+        if dep in dead:
+            return dep
+    return None
+
+
 def _auto_restart_dead(dead: list, config: dict) -> dict:
-    """Restart dead services, honouring the per-service rate limit."""
+    """Restart dead services, honouring matrix, backoff and rate limits.
+
+    Diagnostic mode (``watchdog_dry_run`` in config) computes the same
+    decisions but executes nothing — the audit trail records what would
+    have happened so the mode is observable end-to-end.
+    """
     results = {}
     now = time.monotonic()
     throttled = []
+    dead_set = set(dead)
+    dry_run = bool(config.get("watchdog_dry_run", False))
     for service in dead:
-        if not _restart_allowed(service, now):
+        blocker = _dependency_blocked(service, dead_set)
+        if blocker:
+            # Not a failure, not throttled — deliberately waiting for the
+            # dependency. Log once per tick at info level: the dead set
+            # already pages the operator through the transition alerts.
+            logger.info(
+                "Auto-restart of %s deferred: dependency %s is down",
+                service,
+                blocker,
+            )
+            _metric("vnc_remote_service_restart_deferred_total", f"service={service}")
+            continue
+        if _flat_cap_exceeded(service, now):
             throttled.append(service)
             _metric("vnc_remote_service_restart_throttled_total", f"service={service}")
+            continue
+        if _in_backoff(service, now):
+            # Planned wait after a failed spawn — neither a restart nor
+            # a suppression. Metric only: paging for a deliberate delay
+            # would be a false positive.
+            _metric("vnc_remote_service_restart_backoff_total", f"service={service}")
+            continue
+        if dry_run:
+            logger.warning(
+                "watchdog dry-run: would restart %s (no action taken)", service
+            )
+            _audit_lifecycle("service_restart_dry_run", service, None)
+            _metric("vnc_remote_service_restart_dry_run_total", f"service={service}")
             continue
         _record_restart(service, now)
         _metric("vnc_remote_service_restarts_total", f"service={service}")
@@ -1085,6 +1243,7 @@ def _auto_restart_dead(dead: list, config: dict) -> dict:
             _kill_pid(pid, service=service)
         _clear_pid(service)
         results[service] = _start_service(service, config)
+        _record_restart_outcome(service, now, results[service])
         _audit_lifecycle(
             "service_restart" if results[service] else "service_restart_failed",
             service,

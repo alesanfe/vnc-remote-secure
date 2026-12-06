@@ -918,6 +918,10 @@ def _get_optional_features_config():
         # Healthcheck / auto-restart (systemd)
         "healthcheck_interval": _safe_int("HEALTHCHECK_INTERVAL", 30, 1),
         "auto_restart": env_flag("AUTO_RESTART", "false"),
+        # REL-002 — diagnostic mode: the watchdog computes restart
+        # decisions but executes nothing. Every decision is audit-logged
+        # (service_restart_dry_run) so the mode is observable.
+        "watchdog_dry_run": env_flag("WATCHDOG_DRY_RUN", "false"),
         # User UI host
         "user_ui_host": _env_host("USER_UI_HOST", "BIND_HOST"),
         # Email alerts (optional)
