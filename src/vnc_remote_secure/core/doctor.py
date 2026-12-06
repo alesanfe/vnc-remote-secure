@@ -65,25 +65,29 @@ def _ok(checks, name, msg="", key=None, params=None):
     checks.append(_entry(name, "ok", msg, key, params))
 
 
-def _warn(checks, name, msg, key=None, params=None):
-    checks.append(_entry(name, "warn", msg, key, params))
+def _warn(checks, name, msg, key=None, params=None, hint=""):
+    checks.append(_entry(name, "warn", msg, key, params, hint))
 
 
-def _fail(checks, name, msg, key=None, params=None):
-    checks.append(_entry(name, "fail", msg, key, params))
+def _fail(checks, name, msg, key=None, params=None, hint=""):
+    checks.append(_entry(name, "fail", msg, key, params, hint))
 
 
 def _skip(checks, name, msg="", key=None, params=None):
     checks.append(_entry(name, "skip", msg, key, params))
 
 
-def _entry(name, status, msg, key, params):
+def _entry(name, status, msg, key, params, hint=""):
     # msg_key/msg_params let API consumers render a localized message;
     # message stays the English fallback used by the CLI output.
+    # REL-007: ``hint`` is the actionable remediation for the failure —
+    # a bare diagnosis without the fix forces the operator to guess.
     entry = {"name": name, "status": status, "message": msg}
     if key:
         entry["msg_key"] = key
         entry["msg_params"] = params or {}
+    if hint:
+        entry["hint"] = hint
     return entry
 
 
@@ -168,6 +172,8 @@ def _check_secrets(checks, config):
             "secrets.vnc_password",
             "VNC_PASSWORD is empty or a known default",
             key="vnc_password_fail",
+            hint="set a unique VNC_PASSWORD in .env (copy .env.example); "
+            "it must differ from every documented default",
         )
 
     # Flask secret key and auth secret are persisted to auth_secret.key
@@ -218,6 +224,7 @@ def _check_secrets(checks, config):
             "BACKUP_PASSWORD not set — `vnc-remote backup` writes a "
             "plaintext archive of secrets (chmod 600). Set it to "
             "encrypt, or opt out with BACKUP_ALLOW_PLAINTEXT=true",
+            hint="add BACKUP_PASSWORD=<strong-passphrase> to .env",
             key="backup_enc_warn",
         )
 
@@ -459,6 +466,72 @@ def _check_shared_state(checks):
                 key="integrity_probe_fail",
                 params={"err": str(e)},
             )
+
+
+def _check_disk(checks):
+    """Disk space and inode headroom for data/log/runtime dirs.
+
+    Full disks are the classic silent killer of logging, sqlite shared
+    state and backup creation — and the failure surfaces far from the
+    cause. Warns early, fails when critically low.
+    """
+    import shutil
+
+    seen = set()
+    targets = []
+    try:
+        from vnc_remote_secure.core.paths import get_data_dir, get_log_dir
+
+        for d in (get_data_dir(), get_log_dir()):
+            real = os.path.realpath(str(d))
+            if real not in seen and os.path.isdir(real):
+                seen.add(real)
+                targets.append(real)
+    except Exception:  # noqa: BLE001
+        pass
+    if not targets:
+        _skip(checks, "disk.space", "no data/log directories to check")
+        return
+    worst_free_pct = 100.0
+    detail = []
+    for path in targets:
+        try:
+            usage = shutil.disk_usage(path)
+        except OSError:
+            continue
+        free_pct = (usage.free / usage.total) * 100 if usage.total else 100.0
+        worst_free_pct = min(worst_free_pct, free_pct)
+        detail.append(f"{path}: {free_pct:.0f}% free")
+        # inode exhaustion is independent of byte exhaustion —
+        # a disk can report free space while no file can be created
+        try:
+            st = os.statvfs(path)
+            if st.f_files > 0:
+                inode_free_pct = (st.f_ffree / st.f_files) * 100
+                detail.append(f"inodes {inode_free_pct:.0f}% free")
+                worst_inode = inode_free_pct
+            else:
+                worst_inode = 100.0
+        except (OSError, AttributeError):
+            worst_inode = 100.0
+    msg = "; ".join(detail) or "unmeasured"
+    if worst_free_pct < 5 or worst_inode < 5:
+        _fail(
+            checks,
+            "disk.space",
+            f"Critically low: {msg}",
+            hint="free space on the volume or point VRS_DATA_DIR/LOG_DIR "
+            "at a larger filesystem; rotate logs in data/log",
+        )
+    elif worst_free_pct < 15 or worst_inode < 15:
+        _warn(
+            checks,
+            "disk.space",
+            f"Low headroom: {msg}",
+            hint="plan cleanup or volume growth before backups/logs fill it",
+        )
+    else:
+        _ok(checks, "disk.space", msg)
 
 
 def _check_runtime_deps(checks):
@@ -1016,6 +1089,7 @@ def run_doctor(as_json: bool = False) -> dict:
 
     _check_config(checks, config)
     _check_directories(checks)
+    _check_disk(checks)
     _check_secrets(checks, config)
     _check_ssl(checks, config)
     _check_webauthn(checks)
@@ -1108,6 +1182,8 @@ def format_doctor(result: dict) -> str:
     for c in result["checks"]:
         symbol = {"ok": "[OK]", "warn": "[WARN]", "fail": "[FAIL]", "skip": "[SKIP]"}[c["status"]]
         lines.append(f"  {symbol:<7} {c['name']:<25} {c['message']}")
+        if c.get("hint"):
+            lines.append(f"           {'':<25} -> fix: {c['hint']}")
     s = result["summary"]
     pl = lambda n, w: f"{n} {w if n == 1 else w + 's'}"  # noqa: E731
     lines.append("")

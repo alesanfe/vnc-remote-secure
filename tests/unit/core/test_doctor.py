@@ -261,3 +261,61 @@ class TestFormatDoctor:
             {"checks": [], "summary": {"ok": 0, "warn": 0, "fail": 0, "skip": 0}}
         )
         assert "0 ok" in out
+
+
+class TestRemediationHints:
+    """REL-007 — every failure must propose its fix."""
+
+    def test_vnc_password_fail_carries_hint(self):
+        # the validation gate rejects weak passwords at load time, so
+        # the weak value must be injected directly into the config dict
+        # the doctor consumes — this is the legacy-config path the
+        # doctor check exists for
+        from vnc_remote_secure.core.doctor import _check_secrets
+
+        checks = []
+        _check_secrets(checks, {"vnc_password": "changeme"})
+        pw_check = next(c for c in checks if c["name"] == "secrets.vnc_password")
+        assert pw_check["status"] == "fail"
+        assert pw_check.get("hint"), "fail without remediation hint"
+        assert ".env" in pw_check["hint"]
+
+    def test_hint_in_human_output(self):
+        from vnc_remote_secure.core.doctor import format_doctor
+
+        result = {
+            "checks": [
+                {"name": "x", "status": "fail", "message": "broken", "hint": "do the thing"},
+                {"name": "y", "status": "ok", "message": "fine"},
+            ],
+            "summary": {"ok": 1, "warn": 0, "fail": 1, "skip": 0},
+        }
+        out = format_doctor(result)
+        assert "-> fix: do the thing" in out
+
+    def test_hints_never_contain_secret_values(self, monkeypatch):
+        monkeypatch.setenv("BACKUP_PASSWORD", "my-real-backup-secret-123")
+        from vnc_remote_secure.core.doctor import run_doctor
+
+        result = run_doctor(as_json=True)
+        for check in result["checks"]:
+            blob = str(check)
+            assert "my-real-backup-secret-123" not in blob
+
+
+class TestDiskCheck:
+    def test_disk_check_present(self):
+        from vnc_remote_secure.core.doctor import run_doctor
+
+        result = run_doctor(as_json=True)
+        disk = [c for c in result["checks"] if c["name"] == "disk.space"]
+        assert disk, "disk.space check missing"
+        assert disk[0]["status"] in ("ok", "warn", "fail", "skip")
+
+    def test_disk_check_reports_free_space(self):
+        from vnc_remote_secure.core.doctor import run_doctor
+
+        result = run_doctor(as_json=True)
+        disk = [c for c in result["checks"] if c["name"] == "disk.space"]
+        if disk and disk[0]["status"] != "skip":
+            assert "free" in disk[0]["message"]
