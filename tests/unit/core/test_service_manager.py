@@ -77,6 +77,18 @@ def test_pid_alive_invalid_pid():
     assert sm._pid_alive(-1) is False
 
 
+def test_pid_alive_eperm_means_process_exists(monkeypatch):
+    """A root-owned adopted service is alive even when this unprivileged
+    manager cannot signal it; EPERM is not ESRCH."""
+    monkeypatch.setattr(sp, "is_windows", lambda: False)
+
+    def _denied(_pid, _sig):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(sp.os, "kill", _denied)
+    assert sm._pid_alive(1234) is True
+
+
 # ---------------------------------------------------------------------------
 # status_all
 # ---------------------------------------------------------------------------
@@ -85,10 +97,23 @@ def test_pid_alive_invalid_pid():
 def test_status_all_reports_no_pid_as_not_running(tmp_path, monkeypatch):
     """status_all reports services without PIDs as not running."""
     monkeypatch.setattr(sp, "_pid_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(sm, "_nginx_main_pid", lambda: None)
     status = sm.status_all()
     assert "vnc" in status
     assert status["vnc"]["running"] is False
     assert status["vnc"]["pid"] is None
+
+
+def test_status_all_readopts_system_nginx(tmp_path, monkeypatch):
+    """A missing nginx pid file is not reported as an outage when the
+    system service manager can still identify a healthy master."""
+    monkeypatch.setattr(sp, "_pid_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(sm, "_nginx_main_pid", lambda: 1669011)
+    monkeypatch.setattr(sp, "_pid_alive", lambda pid: pid == 1669011)
+    monkeypatch.setattr(sp, "_pid_is_ours", lambda pid, service=None: True)
+    status = sm.status_all()
+    assert status["nginx"]["pid"] == 1669011
+    assert status["nginx"]["running"] is True
 
 
 def test_status_all_clears_stale_pid(tmp_path, monkeypatch):

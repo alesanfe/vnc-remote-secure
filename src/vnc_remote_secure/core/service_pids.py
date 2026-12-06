@@ -167,6 +167,12 @@ def _pid_alive(pid: int) -> bool:
             return False
     try:
         os.kill(pid, 0)
+    except PermissionError:
+        # EPERM means the PID exists but belongs to another user (for
+        # example the root-owned system nginx adopted by this manager).
+        # Treating it as dead made status clear the PID and report a
+        # healthy system service as down.
+        return True
     except OSError:  # ProcessLookupError subclasses OSError
         return False
     # os.kill(pid, 0) succeeds on zombies, and our spawned children can

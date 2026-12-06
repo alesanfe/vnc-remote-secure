@@ -860,6 +860,20 @@ def status_all() -> dict:
     result = {}
     for service in services:
         pid = _read_pid(service)
+        if service == "nginx" and not pid:
+            # nginx is normally system-managed rather than spawned by
+            # this manager. Re-adopt a healthy master at read time: the
+            # initial adoption happens in start, but older builds could
+            # mistake EPERM for ESRCH and delete the pid file while the
+            # proxy stayed healthy.
+            with suppress(Exception):
+                adopted = _nginx_main_pid()
+                if adopted:
+                    try:
+                        _write_pid("nginx", adopted)
+                    except OSError:
+                        pass
+                    pid = adopted
         alive = _pid_alive(pid) if pid else False
         # PID reuse check: a stale pid file pointing at a foreign,
         # still-living process must not report the service as running.

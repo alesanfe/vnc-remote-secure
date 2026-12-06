@@ -89,6 +89,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   signed session token as the `vnc_session` cookie the services verify.
 
 ### Fixed
+- **Terminal WebSocket upgrade race**: rejected or unauthenticated
+  `/terminal/ws` upgrades now close cleanly with a WebSocket policy code
+  instead of surfacing a spurious HTTP 500; terminal authentication runs
+  once so single-use step-up grants are not consumed twice.
+- **Desktop session heartbeat**: the served noVNC client periodically
+  calls an authenticated `/session-refresh` endpoint so active desktop
+  use refreshes the sliding `vnc_session` idle window while the absolute
+  session lifetime cap remains enforced.
+- **System nginx observability**: unprivileged status checks no longer
+  confuse `EPERM` with a dead root-owned nginx master, and `status`
+  re-adopts/probes system nginx instead of reporting it as down.
 - **`.pre-commit-config.yaml` was invalid YAML**: plain-scalar `entry`
   values containing `Run:`/`ERROR:` broke the parser; entries now use
   block scalars so `pre-commit` actually loads.

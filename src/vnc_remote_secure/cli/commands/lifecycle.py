@@ -346,7 +346,18 @@ def cmd_status(args):
                 port = "-"
             else:
                 running = "yes" if info.get("running") else "no"
-                port = "up" if port_health.get(name) else "down"
+                if name in port_health:
+                    port = "up" if port_health.get(name) else "down"
+                elif info.get("port"):
+                    # Some system-managed edge services (notably nginx)
+                    # are intentionally outside the internal health
+                    # service map. Absence from that map is not a down
+                    # signal; probe their configured listener instead.
+                    from vnc_remote_secure.core.service_ports import _port_accepting
+
+                    port = "up" if _port_accepting(info["port"]) else "down"
+                else:
+                    port = "-"
             print(f"{name:<12} {pid!s:<8} {running:<8} {port}")
     running_count = sum(1 for s in results.values() if s.get("running"))
     return 0 if running_count else 1
