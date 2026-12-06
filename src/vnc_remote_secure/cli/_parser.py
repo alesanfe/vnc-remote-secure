@@ -10,6 +10,7 @@ from vnc_remote_secure.cli._common import (
     _add_verbosity_args,
 )
 from vnc_remote_secure.cli.commands.config import cmd_config
+from vnc_remote_secure.cli.commands.deploy import cmd_deploy
 from vnc_remote_secure.cli.commands.lifecycle import (
     cmd_install,
     cmd_maintenance,
@@ -401,6 +402,35 @@ def create_parser():
         help="Kill PIDs whose ownership cannot be " "verified (e.g. cmdline unreadable)",
     )
     p_stop.set_defaults(func=cmd_stop)
+
+    # Deploy — REL-003 selective deployment
+    p_deploy = subparsers.add_parser(
+        "deploy", help="Restart only the services impacted by a set of changes"
+    )
+    p_deploy.add_argument(
+        "--files", nargs="+", default=None,
+        help="Explicit repo-relative changed files to map to services",
+    )
+    p_deploy.add_argument(
+        "--since-ref", default=None, nargs="?", const="",
+        help="Git ref to diff against (empty = working tree vs HEAD)",
+    )
+    p_deploy.add_argument(
+        "--services", nargs="+", default=None,
+        help="Explicit services to restart (overrides file-derived plan)",
+    )
+    p_deploy.add_argument(
+        "--include-binaries", action="store_true",
+        help="Also restart vnc/websockify when only their spawn logic "
+        "changed — WARNING: kills the desktop session",
+    )
+    p_deploy.add_argument(
+        "--nginx-config", default=None,
+        help="Live nginx config path to back up/validate/restore on reload",
+    )
+    # --dry-run and --json come from the common args
+    _add_common_args(p_deploy)
+    p_deploy.set_defaults(func=cmd_deploy)
 
     # Restart
     p_restart = subparsers.add_parser("restart", help="Restart all services")

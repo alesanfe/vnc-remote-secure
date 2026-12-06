@@ -14,6 +14,12 @@ Coste: S (<1d) M (1-3d) L (>3d).
 | TD-13 | Coverage floor 69% con rampa pendiente a 85% | qa | medio | medio (paths críticos) | M | M | L | ratchet mensual; floors por módulo ya en `tools/coverage_floors.py` | 0.7 (QA-001) | maintainer | bump por release | In progress |
 | TD-17 | Sin revisión de seguridad independiente | security | — | **alto** | A | A | L | self-review interim ya archivado; **bloqueador P0** — SEC-002/014 | **0.6** | externo + maintainer | antes de RC | **Blocked-external** |
 
+## Flakes conocidos (seguimiento REL-004)
+
+| Test | Síntoma | Estado |
+|------|---------|--------|
+| `tests/e2e/test_ephemeral_rfb_e2e.py::test_control_ephemeral_key_events_forwarded` | `ConnectionError` en `_ws_recv` durante handshake RFB **solo bajo carga de suite completa**; pasa 4/4 en aislamiento. Reproducido en suites REL-001 y REL-002 (preexistente a ambos cambios) | Investigación pendiente en REL-004 — probable timing/timeout del fake RFB server bajo CPU saturada |
+
 ## Reglas de mantenimiento (del backlog GOV-005)
 
 - Revisión mensual o por release: re-puntuar impacto, eliminar filas

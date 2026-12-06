@@ -11,6 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      below is v0.3.0 scope. Breaking changes are marked **BREAKING**. -->
 
 ### Added
+- **Selective deployment (REL-003)**: new `vnc-remote deploy` command maps
+  changed files to impacted services and restarts only those — a terminal
+  fix no longer bounces the VNC desktop. External binaries (Xvnc/websockify)
+  are never restarted for Python changes (spawn-logic changes are opt-in
+  via `--include-binaries`); nginx is reloaded (never restarted) only after
+  `nginx -t` validation with automatic config rollback on failure;
+  supervisor-code changes are surfaced as notes rather than executed.
+  Supports `--dry-run`, `--json`, git-diff file detection, and journals
+  every step to `<data>/deploy/deploy-journal.json` for interrupted-operation
+  recovery. New `service_manager.restart_service()` primitive restarts one
+  service in place under the global lock.
+- **Watchdog hardening (REL-002)**: service→dependency recovery matrix
+  (`_RECOVERY_MATRIX`) — dependents like websockify/novnc defer restart
+  while their upstream is down instead of flapping; exponential backoff on
+  failed spawns (30s→600s cap) layered over the existing 5-per-10min flat
+  cap, with backoff waits distinguished from suppression (no false
+  throttling alerts); `WATCHDOG_DRY_RUN` diagnostic mode computes and
+  audit-logs restart decisions without executing them.
 - **systemd watchdog integration (REL-001)**: the foreground supervisor
   now speaks `sd_notify` (`core/systemd_notify.py`) — READY on startup,
   `WATCHDOG=1` pings at half of `WATCHDOG_USEC` independent of healthcheck
