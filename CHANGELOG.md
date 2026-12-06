@@ -11,6 +11,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      below is v0.3.0 scope. Breaking changes are marked **BREAKING**. -->
 
 ### Added
+- **Backup integrity hardening (REL-009)**: per-file sha256 checksums
+  in the backup manifest (format v2) with deep-verify detection of
+  missing/corrupted/unexpected members, plus a precise pre-restore
+  snapshot of exactly the live files a restore would overwrite
+  (`backups/pre-restore-<ts>/`) for surgical recovery. Operational
+  contract documented in `docs/runbook/backup.md` (quiesce, sqlite
+  snapshot consistency, secrets exclusions, drill cadence).
+- **Doctor deeper checks (REL-007)**: `dns.resolution` (configured
+  public hostname resolves), `systemd.unit` (unit state on Linux),
+  `frontend.bundle` (SPA assets present), `api.registry` (versioned
+  API imports and exposes routes — dynamic import so doctor itself
+  survives the failure it reports). Blocking severity documented.
+- **Status operational block (REL-008)**: backup freshness
+  (`last_backup.age_hours/count/state`), certificate state,
+  migration freshness and degraded-dependency impact chains in the
+  JSON envelope; startup grace window so recently spawned services
+  are not reported failed mid-boot.
+- **Dependency impact in status (REL-008)**: the JSON envelope gains
+  `dependency_impact` — services whose upstream is down are listed even
+  when their own process looks healthy (e.g. novnc without websockify).
+- **Backup integrity (REL-009 partial)**: manifests now carry per-file
+  sha256 checksums — deep verify detects missing members, content
+  corruption/truncation and unexpected extra files (legacy backups skip
+  cleanly). Pre-restore snapshot: before overwriting, every live file
+  the restore would replace is copied to `backups/pre-restore-<ts>/`
+  (0o700) so a wrong or interrupted restore stays recoverable beyond
+  the existing .env history.
+- **Status operational posture (REL-008 completion)**: the JSON envelope
+  gains an `operational` block — `last_backup` (age/count, stale past 7
+  days), `certificates` (real cert-discovery path, expiry_days, expired/
+  expiring<14d/ok), `migrations` (pending legacy-var count). New
+  `starting` service state: processes younger than 45s whose probe has
+  not yet succeeded no longer report degraded — no false negatives
+  during boot.
+- **Doctor breadth (REL-007)**: four new checks — `dns.resolution`
+  (configured public hostname resolves), `systemd.unit` (active+enabled,
+  never fails non-systemd installs), `frontend.bundle` (admin SPA built),
+  `api.registry` (89 routes importable). Blocking semantics documented in
+  `docs/runbook/health-semantics.md` (fail blocks, warn triages, skip is
+  explicit-neutral).
 - **Doctor remediation hints + disk check (REL-007 partial)**: failing
   and warning doctor checks can now carry an actionable `hint` field —
   surfaced in JSON output and as `-> fix:` lines in human output. Wired
@@ -203,6 +243,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of a share preview. Ask the operator for a fresh link.
 
 ### Fixed
+- **ephemeral_rfb e2e flake — definitive root cause**: the raw
+  WebSocket test client discarded any bytes coalesced after the HTTP
+  upgrade response terminator; under CPU starvation the RFB banner
+  frame arrived in the same segment and was silently eaten, desyncing
+  every later assertion (`\x01\x01` instead of `RFB 003.008`). The
+  harness now preserves the leftover bytes (`_BufferedSocket`). Also
+  hardened the fake RFB server with a resilient accept loop so a
+  stale connection from a dying previous-test process can no longer
+  consume the single accept and kill the listener. Measured: 8/8
+  passes under 6-burner CPU starvation (was 5/8).
 - **e2e flake `test_ephemeral_rfb_e2e` root-caused and fixed**: the raw
   WebSocket test client ignored server keepalive pings instead of
   answering pong — uvicorn (20s ping + 20s timeout) tore the connection
