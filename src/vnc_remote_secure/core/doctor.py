@@ -534,6 +534,165 @@ def _check_disk(checks):
         _ok(checks, "disk.space", msg)
 
 
+def _check_dns(checks):
+    """DNS resolution for the configured public hostname.
+
+    TLS issuance, DuckDNS updates and client access all depend on the
+    resolver working — and a broken resolver surfaces as obscure
+    connect failures everywhere else. Skips cleanly when no hostname
+    is configured (loopback-only installs).
+    """
+    import socket
+
+    host = (os.environ.get("DUCK_DOMAIN") or os.environ.get("PUBLIC_HOSTNAME") or "").strip()
+    if not host:
+        _skip(checks, "dns.resolution", "no public hostname configured")
+        return
+    host = host.split(".", 1)[0] + ".duckdns.org" if "." not in host else host
+    try:
+        infos = socket.getaddrinfo(host, None, socket.AF_INET)
+        addr = infos[0][4][0] if infos else "?"
+        _ok(checks, "dns.resolution", f"{host} resolves to {addr}")
+    except socket.gaierror as e:
+        _fail(
+            checks,
+            "dns.resolution",
+            f"{host} does not resolve: {e}",
+            hint="check /etc/resolv.conf and the DuckDNS registration; "
+            "TLS issuance and client access depend on this name",
+        )
+    except Exception as e:  # noqa: BLE001
+        _warn(checks, "dns.resolution", f"resolution error for {host}: {e}")
+
+
+def _check_systemd(checks):
+    """systemd unit state when running on a systemd Linux host.
+
+    Never fails a non-systemd install — the service can be run
+    manually or under another supervisor; this check only verifies
+    that a unit WHICH EXISTS is in a sane state.
+    """
+    if not sys.platform.startswith("linux"):
+        _skip(checks, "systemd.unit", "not a Linux host")
+        return
+    import shutil
+    import subprocess
+
+    if not shutil.which("systemctl"):
+        _skip(checks, "systemd.unit", "systemctl not present")
+        return
+    unit = "vnc-remote.service"
+    try:
+        active = subprocess.run(
+            ["systemctl", "is-active", unit], capture_output=True, text=True, timeout=10
+        ).stdout.strip()
+        enabled = subprocess.run(
+            ["systemctl", "is-enabled", unit], capture_output=True, text=True, timeout=10
+        ).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        _skip(checks, "systemd.unit", "systemctl probe failed")
+        return
+    if active == "active" and enabled == "enabled":
+        _ok(checks, "systemd.unit", f"{unit} active+enabled")
+    elif active == "active":
+        _warn(
+            checks,
+            "systemd.unit",
+            f"{unit} active but not enabled ({enabled})",
+            hint="run 'sudo systemctl enable vnc-remote' or the service "
+            "will not survive a host reboot",
+        )
+    elif active in ("inactive", "failed", ""):
+        if os.path.exists(f"/etc/systemd/system/{unit}"):
+            _warn(
+                checks,
+                "systemd.unit",
+                f"{unit} installed but {active or 'unknown'}",
+                hint="inspect with 'systemctl status vnc-remote' — or "
+                "start manually if this host runs the service ad-hoc",
+            )
+        else:
+            _skip(checks, "systemd.unit", "unit not installed (manual/ad-hoc deployment)")
+    else:
+        _warn(checks, "systemd.unit", f"{unit} state: {active}/{enabled}")
+
+
+def _check_frontend(checks):
+    """Built admin SPA bundle present — the console is a core surface.
+
+    Source-only check: it does not matter whether the landing service
+    is running; a missing bundle means every /admin route 404s.
+    """
+    try:
+        from vnc_remote_secure.core.paths import find_project_root
+
+        root = find_project_root()
+    except Exception:  # noqa: BLE001
+        root = None
+    candidates = []
+    if root:
+        candidates.append(os.path.join(str(root), "src", "vnc_remote_secure", "web", "static", "admin"))
+    import vnc_remote_secure
+
+    candidates.append(os.path.join(os.path.dirname(vnc_remote_secure.__file__), "web", "static", "admin"))
+    for cand in candidates:
+        index = os.path.join(cand, "index.html")
+        if os.path.isfile(index):
+            assets = os.path.join(cand, "assets")
+            n_assets = len(os.listdir(assets)) if os.path.isdir(assets) else 0
+            _ok(checks, "frontend.bundle", f"SPA bundle present ({n_assets} assets)")
+            return
+    _fail(
+        checks,
+        "frontend.bundle",
+        "admin SPA bundle missing — every /admin route will 404",
+        hint="run 'npm run build' in frontend/ (needs Node) or install "
+        "a release wheel, which ships the prebuilt bundle",
+    )
+
+
+def _check_api_surface(checks):
+    """The versioned API registry imports and exposes its routes.
+
+    A broken import here means the whole management API is down even
+    when the landing service reports healthy — import-time failures
+    hide behind a running process.
+    """
+    try:
+        import importlib
+
+        # Dynamic import is semantically REQUIRED here, not a linter
+        # dodge: the check exists to detect a broken api_v1 import — a
+        # static edge would make doctor itself unimportable in exactly
+        # the failure scenario it must report (and it would violate the
+        # engine layering via stores -> doctor -> api_v1 -> application).
+        api_v1 = importlib.import_module("vnc_remote_secure.services.api_v1")
+
+        routes = getattr(api_v1, "_ROUTES", [])
+        if len(routes) >= 50:
+            _ok(checks, "api.registry", f"{len(routes)} API routes registered")
+        elif routes:
+            _warn(
+                checks,
+                "api.registry",
+                f"only {len(routes)} API routes — the registry looks truncated",
+            )
+        else:
+            _fail(
+                checks,
+                "api.registry",
+                "API route registry empty",
+                hint="inspect the api_v1 import chain for errors",
+            )
+    except Exception as e:  # noqa: BLE001
+        _fail(
+            checks,
+            "api.registry",
+            f"API registry import failed: {e}",
+            hint="the management API is down even if landing runs — check the import chain",
+        )
+
+
 def _check_runtime_deps(checks):
     """Optional-runtime dependencies whose absence silently disables features."""
     try:
@@ -1090,6 +1249,10 @@ def run_doctor(as_json: bool = False) -> dict:
     _check_config(checks, config)
     _check_directories(checks)
     _check_disk(checks)
+    _check_dns(checks)
+    _check_systemd(checks)
+    _check_frontend(checks)
+    _check_api_surface(checks)
     _check_secrets(checks, config)
     _check_ssl(checks, config)
     _check_webauthn(checks)

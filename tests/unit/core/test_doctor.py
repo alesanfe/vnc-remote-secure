@@ -319,3 +319,64 @@ class TestDiskCheck:
         disk = [c for c in result["checks"] if c["name"] == "disk.space"]
         if disk and disk[0]["status"] != "skip":
             assert "free" in disk[0]["message"]
+
+
+class TestNewCheckSurfaces:
+    """REL-007 — dns/systemd/frontend/api checks exist and classify."""
+
+    def test_new_checks_present(self):
+        from vnc_remote_secure.core.doctor import run_doctor
+
+        result = run_doctor(as_json=True)
+        names = {c["name"] for c in result["checks"]}
+        for expected in ("dns.resolution", "systemd.unit", "frontend.bundle", "api.registry"):
+            assert expected in names, f"{expected} missing"
+
+    def test_api_registry_healthy(self):
+        from vnc_remote_secure.core.doctor import run_doctor
+
+        result = run_doctor(as_json=True)
+        api = next(c for c in result["checks"] if c["name"] == "api.registry")
+        assert api["status"] == "ok"
+        assert "89" in api["message"] or "routes" in api["message"]
+
+    def test_dns_skip_without_hostname(self, monkeypatch):
+        monkeypatch.delenv("DUCK_DOMAIN", raising=False)
+        monkeypatch.delenv("PUBLIC_HOSTNAME", raising=False)
+        from vnc_remote_secure.core import doctor
+
+        checks = []
+        doctor._check_dns(checks)
+        assert checks[0]["status"] == "skip"
+
+    def test_dns_fail_carries_hint(self, monkeypatch):
+        monkeypatch.setenv("DUCK_DOMAIN", "nonexistent-host-for-doctor-test.invalid")
+        from vnc_remote_secure.core import doctor
+
+        checks = []
+        doctor._check_dns(checks)
+        assert checks[0]["status"] == "fail"
+        assert checks[0].get("hint")
+
+    def test_systemd_check_never_fails(self):
+        # systemd is optional infrastructure — worst case is a warn
+        from vnc_remote_secure.core import doctor
+
+        checks = []
+        doctor._check_systemd(checks)
+        assert checks[0]["status"] in ("ok", "warn", "skip")
+
+    def test_frontend_bundle_detected(self):
+        from vnc_remote_secure.core import doctor
+
+        checks = []
+        doctor._check_frontend(checks)
+        assert checks[0]["status"] == "ok"
+
+    def test_check_count_grew(self):
+        # regression guard: the doctor keeps its breadth — a refactor
+        # that silently drops checks fails here
+        from vnc_remote_secure.core.doctor import run_doctor
+
+        result = run_doctor(as_json=True)
+        assert len(result["checks"]) >= 35
