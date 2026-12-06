@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      below is v0.3.0 scope. Breaking changes are marked **BREAKING**. -->
 
 ### Added
+- **systemd watchdog integration (REL-001)**: the foreground supervisor
+  now speaks `sd_notify` (`core/systemd_notify.py`) — READY on startup,
+  `WATCHDOG=1` pings at half of `WATCHDOG_USEC` independent of healthcheck
+  ticks, and `STATUS=` lines reflecting degraded/recovered state in
+  `systemctl status`. Unit template gains `WatchdogSec=120` and
+  `StartLimitIntervalSec=600`/`StartLimitBurst=5`. No-op outside systemd.
+- **Canonical health semantics** documented in
+  `docs/runbook/health-semantics.md` — healthy/degraded/down/unknown,
+  process-vs-functional availability split, degraded-operation matrix.
 - **RFC 9116 `security.txt`**: every deployed instance serves
   `/.well-known/security.txt` from the health app (unauthenticated +
   rate-limited, by design) and the file is kept in-repo at

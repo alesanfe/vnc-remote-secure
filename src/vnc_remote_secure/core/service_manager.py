@@ -966,6 +966,17 @@ def _alert_new_blocking_findings() -> None:
         pass
 
 
+def last_watchdog_dead() -> frozenset:
+    """Read-only view of the services found dead on the last tick.
+
+    The tick's return value is restart results only (and empty when
+    ``auto_restart`` is off), so supervisors that need the degraded
+    state itself — e.g. for sd_notify STATUS — read it here instead of
+    re-probing every service.
+    """
+    return frozenset(_last_watchdog_dead)
+
+
 def _restart_allowed(service: str, now: float) -> bool:
     """Return True if ``service`` may be auto-restarted (rate-limited)."""
     hist = [t for t in _restart_history.get(service, []) if now - t < _RESTART_WINDOW_S]

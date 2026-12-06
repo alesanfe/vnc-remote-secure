@@ -3,6 +3,12 @@ Description=VNC Remote Secure - unified service manager
 Documentation=https://github.com/alesanfe/vnc-remote-secure
 After=network-online.target
 Wants=network-online.target
+# REL-001 — cap systemd-level restart loops: if the supervisor itself
+# crashes out more than 5 times in 10 minutes, systemd gives up and the
+# failure stays visible instead of flapping forever. Aligned with the
+# internal per-service restart throttle (_RESTART_MAX/_RESTART_WINDOW_S).
+StartLimitIntervalSec=600
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -29,6 +35,12 @@ ExecStart=/usr/local/bin/vnc-remote service --run
 ExecStop=/usr/local/bin/vnc-remote stop
 Restart=on-failure
 RestartSec=5
+# REL-001 — systemd watches the watcher: the supervisor pings via
+# sd_notify at half this interval while its loop is alive. A deadlocked
+# or hung manager (blocked probe, disk hang) stops pinging and systemd
+# applies the Restart policy instead of leaving every child service
+# unsupervised. Must stay comfortably above the worst-case tick cost.
+WatchdogSec=120
 # Run as the dedicated service user (created by packaging/linux/install.sh).
 User=vnc-remote
 Group=vnc-remote

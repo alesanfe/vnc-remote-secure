@@ -232,6 +232,19 @@ def _run_foreground_supervisor() -> int:
     interval = int(config.get("healthcheck_interval", 30) or 30)
     last_check = time.monotonic()
 
+    # REL-001 — sd_notify integration. READY tells systemd startup is
+    # complete (services are started before this loop is entered);
+    # watchdog pings run on systemd's own cadence (half of WatchdogSec,
+    # exported as WATCHDOG_USEC) INDEPENDENTLY of the healthcheck ticks —
+    # a stalled tick means a stalled loop, and stalling the pings is
+    # exactly how systemd detects the hang. All of this is a no-op when
+    # not running under systemd (no NOTIFY_SOCKET).
+    from vnc_remote_secure.core import systemd_notify as _sd
+
+    _sd.ready("supervisor running")
+    sd_ping_interval = _sd.watchdog_interval()  # half WatchdogSec, or None
+    last_sd_ping = 0.0
+
     def _term(_signum, _frame):
         # SIGTERM (systemd stop / docker stop / SCM) — the default
         # handler kills the supervisor mid-loop, orphaning the
@@ -246,9 +259,37 @@ def _run_foreground_supervisor() -> int:
     try:
         while True:
             time.sleep(1)
-            if time.monotonic() - last_check >= interval:
-                last_check = time.monotonic()
-                watchdog_tick(config)
+            now = time.monotonic()
+            if sd_ping_interval and now - last_sd_ping >= sd_ping_interval:
+                last_sd_ping = now
+                _sd.watchdog_ping()
+            if now - last_check >= interval:
+                last_check = now
+                result = watchdog_tick(config) or {}
+                # Surface degraded state in `systemctl status` — terse,
+                # best-effort, never diagnostic-complete (logs carry
+                # the detail). The dead set comes from the tick's own
+                # bookkeeping: the return value is restart results only
+                # and is empty whenever auto_restart is disabled, which
+                # says nothing about health.
+                try:
+                    from vnc_remote_secure.core.service_manager import (
+                        last_watchdog_dead,
+                    )
+
+                    dead = last_watchdog_dead()
+                    failed = [s for s, pid in result.items() if not pid]
+                    recovered = [s for s, pid in result.items() if pid]
+                    if dead or failed:
+                        _sd.set_status(
+                            f"degraded: {len(dead)} down, {len(failed)} restart(s) failed"
+                        )
+                    elif recovered:
+                        _sd.set_status(f"recovered: restarted {len(recovered)}")
+                    else:
+                        _sd.set_status("services healthy")
+                except Exception:  # noqa: BLE001 - status is best-effort
+                    pass
     except KeyboardInterrupt:
         pass
     # The foreground supervisor owns its children — exiting the
