@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+<!-- GOV-003: consolidated duplicate sections 2026-12-06; every entry
+     below is v0.3.0 scope. Breaking changes are marked **BREAKING**. -->
+
 ### Added
 - **RFC 9116 `security.txt`**: every deployed instance serves
   `/.well-known/security.txt` from the health app (unauthenticated +
@@ -57,36 +60,97 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   generator — `VRS_SHOTS=1 npm run test:e2e -- screenshots`
   re-shoots them against a real service.
 
+- **VNC DES password support**: re-introduced `pycryptodome` dependency to back
+  `src/vnc_remote_secure/vendor/d3des.py` for standard VNC and UltraVNC
+  password encryption (used by `scripts/utilities/generate_vnc_password.py`).
+- **Config inspector with provenance**: `vnc-remote config show-effective` shows
+  the effective value of each config variable and where it came from (env, .env,
+  profile, platform-default, hardcoded-default, security-policy).
+- **Config validation**: `vnc-remote config validate` detects contradictory
+  configurations (TLS disabled in hardened profiles, MFA missing, etc.).
+- **Config diff**: `vnc-remote config diff --profile-a A --profile-b B` shows
+  differences between two profiles.
+- **Config migration**: `vnc-remote config migrate` migrates legacy config values
+  (VNC_REMOTE_PROFILE, CERT_FILE, old profile names).
+- **WebSocket connection registry** (`security/websocket_registry.py`): tracks
+  active WebSocket connections by session ID for immediate revocation.
+- **Immediate WebSocket revocation**: `revoke_session()` now closes all active
+  WebSocket connections for the session, not just preventing reconnection.
+- **Atomic single-use token consumption**: `consume_ephemeral_session()` uses
+  a lock to ensure only one concurrent client can consume a single-use token.
+- **Strong token binding**: ephemeral sessions now support resource binding
+  (desktop/terminal), instance_id, nonce, and max_uses.
+- **Step-up authentication** (`security/step_up_auth.py`): requires recent
+  authentication for sensitive actions (terminal, file transfer, admin
+  creation, TLS disable, profile change, support session creation).
+- **Real bypass tests** (`tests/security/test_real_bypass.py`): tests that
+  start real servers and verify backends cannot be reached externally.
+- **Windows isolation tests** (`tests/windows/Isolation.Tests.ps1`): Pester
+  tests verifying restricted user account, firewall rules, and file access.
+- **Profile enforcement of BACKEND_BIND_HOST**: hardened profiles now enforce
+  127.0.0.1 even if the user sets 0.0.0.0 in the environment.
+- **SameSite policy unified**: Flask and stdlib sessions both default to Lax,
+  configurable via SESSION_SAMESITE env var.
+- **Flask secret key enforcement**: non-development profiles log an error if
+  FLASK_SECRET_KEY is not set; posture check added.
+- **Fallback app fails safely**: non-development profiles raise RuntimeError
+  if Flask is not installed, instead of using insecure http.server fallback.
+- Structured audit logging with tamper-evident SHA-256 chain (`security/audit.py`)
+- TLS cipher and certificate validation (`security/tls_validation.py`)
+- HTTP security headers: HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy (`security/http_headers.py`)
+- Secret file permissions validation (`security/file_permissions.py`)
+- Prometheus metrics export with `/metrics` endpoint (`monitoring/prometheus.py`)
+- OpenAPI 3.0 specification for health, audit, and metrics endpoints (`docs/api/openapi.v1.yaml`)
+- `vnc-remote secrets check` command for TLS and file permission validation
+- `/audit` and `/audit/verify` endpoints for audit log access
+- Centralized error handling with error code registry (`core/errors.py`)
+- Idempotency tests for config loading and profile application
+- Monitoring runbook (`docs/runbook/monitoring.md`)
+- Migration guide (`docs/migration/README.md`)
+- **Let's Encrypt issuance**: `security/certificates.py::request_letsencrypt()`
+  requests real certificates via certbot (nginx plugin, standalone fallback)
+  when `DUCK_DOMAIN`+`EMAIL` are set — restores parity with the legacy
+  `make ssl-setup` flow.
+- **Alert dispatch** (`monitoring/alerts.py`): Discord embeds, generic JSON
+  webhook, and SMTP email channels gated by `ALERTS_ENABLED`; fired on
+  service start failures and watchdog state transitions.
+- **Per-service watchdog** (`service_manager.watchdog_tick`): runs inside
+  `vnc-remote service --run` and `start --foreground`, checks all enabled
+  services every `HEALTHCHECK_INTERVAL` seconds, and restarts dead
+  services when `AUTO_RESTART=true`.
+
+### Changed
+- **Rate limiting consolidated**: `rate_limiting.py` removed; all rate limiting
+  is now in `rate_limit.py` (canonical module with both RateLimiter class
+  and check_rate_limit function).
+- Auth gateway now writes structured audit entries for all login attempts
+- Flask app applies security headers to all responses via `after_request`
+- ROADMAP updated to reflect completed items
+- **Dead code pruned (Python)**: removed `lifecycle.health_check()`,
+  `lifecycle.is_running()`, `service_manager.is_running()`,
+  `auth_gateway.logout()`, `set_permissions()` in both platform
+  `permissions.py` modules, and the unused `install_service`/`start_service`/
+  `stop_service`/`service_status`/`configure_firewall`/`configure_permissions`
+  methods from `PlatformAdapter` and both adapters (the canonical installers
+  in `platform/{linux,windows}/installer.py` use standalone functions).
+- **Dead code pruned (Bash)**: removed unused `INDEX_FILE`/`VNC_FILE`
+  exports; wired previously-unconnected alert/notify hooks
+  (`alert_service_failure`, `alert_ssl_expiry`, `alert_ssl_renewal`,
+  `alert_system_error`, `alert_cleanup`, `alert_shutdown`, `notify_ssl_expiry`,
+  `notify_ssl_renewal`, `notify_cleanup_complete`, `notify_shutdown`,
+  `monitoring_status`, `validate_dependencies`, `update_system_packages`,
+  `show_logs`, `validate_input`) into their corresponding call sites.
+- **SMTP alert fallback**: `send_email_alert()` now uses `ALERT_SMTP_*`
+  config via a Python `smtplib` fallback when `mail`/`sendmail` are absent.
+- **Backup listing**: `vnc-remote backup --list` lists available backups
+  (previously `list_backups()` was unused).
+
 ### Removed
-- **Legacy `?session=<token>` share links** (TD-05): the SPA no longer
+- **BREAKING — Legacy `?session=<token>` share links** (TD-05): the SPA no longer
   accepts the token in the query string — only `/share#t=<token>`
   fragment links enter the consent flow. Announced as deprecated in
   the compat window; old query-style links now render the portal
   instead of a share preview. Ask the operator for a fresh link.
-
-### Security
-- **Health endpoints fail closed on public binds**: `HEALTH_AUTH_TOKEN`
-  empty now only grants open access when every health-serving bind
-  (`HEALTH_WEB_HOST`, `USER_UI_HOST`, `BIND_HOST`) is loopback; a public
-  bind without a token returns 401 instead of exposing `/audit`,
-  `/metrics` and service state.
-- **Terminal accepts `vnc_session` cookie**: the terminal page and its
-  xterm.js assets now accept the same session cookie the WebSocket
-  upgrade already required, removing a double Basic-auth challenge.
-- **Stale generated credentials purged**: setting a credential in `.env`
-  (or rotating it via `secrets rotate`) removes the stale entry from
-  `generated_credentials.env` so deleting the env var later cannot
-  resurrect the old generated password.
-- **`secrets redact` parity**: falls back to persisted generated
-  credentials so `redact` and `status` cannot disagree about whether a
-  credential is configured.
-- **`vnc_session` cookie name collision resolved**: Flask's own session
-  cookie was named `vnc_session` while the non-Flask services (noVNC,
-  terminal, audio, gamepad, landing) read the same name expecting the
-  raw HMAC session token — WebSocket cookie-auth could never succeed
-  for UI logins. Flask's cookie is now `vnc_flask_session`
-  (`SESSION_COOKIE_NAME`, collision-guarded), and login issues the
-  signed session token as the `vnc_session` cookie the services verify.
 
 ### Fixed
 - **Terminal WebSocket upgrade race**: rejected or unauthenticated
@@ -285,93 +349,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   values and is used by the nginx installer, certbot path, share-link
   URL builder and origin allowlist.
 
-### Added
-- **VNC DES password support**: re-introduced `pycryptodome` dependency to back
-  `src/vnc_remote_secure/vendor/d3des.py` for standard VNC and UltraVNC
-  password encryption (used by `scripts/utilities/generate_vnc_password.py`).
-- **Config inspector with provenance**: `vnc-remote config show-effective` shows
-  the effective value of each config variable and where it came from (env, .env,
-  profile, platform-default, hardcoded-default, security-policy).
-- **Config validation**: `vnc-remote config validate` detects contradictory
-  configurations (TLS disabled in hardened profiles, MFA missing, etc.).
-- **Config diff**: `vnc-remote config diff --profile-a A --profile-b B` shows
-  differences between two profiles.
-- **Config migration**: `vnc-remote config migrate` migrates legacy config values
-  (VNC_REMOTE_PROFILE, CERT_FILE, old profile names).
-- **WebSocket connection registry** (`security/websocket_registry.py`): tracks
-  active WebSocket connections by session ID for immediate revocation.
-- **Immediate WebSocket revocation**: `revoke_session()` now closes all active
-  WebSocket connections for the session, not just preventing reconnection.
-- **Atomic single-use token consumption**: `consume_ephemeral_session()` uses
-  a lock to ensure only one concurrent client can consume a single-use token.
-- **Strong token binding**: ephemeral sessions now support resource binding
-  (desktop/terminal), instance_id, nonce, and max_uses.
-- **Step-up authentication** (`security/step_up_auth.py`): requires recent
-  authentication for sensitive actions (terminal, file transfer, admin
-  creation, TLS disable, profile change, support session creation).
-- **Real bypass tests** (`tests/security/test_real_bypass.py`): tests that
-  start real servers and verify backends cannot be reached externally.
-- **Windows isolation tests** (`tests/windows/Isolation.Tests.ps1`): Pester
-  tests verifying restricted user account, firewall rules, and file access.
-- **Profile enforcement of BACKEND_BIND_HOST**: hardened profiles now enforce
-  127.0.0.1 even if the user sets 0.0.0.0 in the environment.
-- **SameSite policy unified**: Flask and stdlib sessions both default to Lax,
-  configurable via SESSION_SAMESITE env var.
-- **Flask secret key enforcement**: non-development profiles log an error if
-  FLASK_SECRET_KEY is not set; posture check added.
-- **Fallback app fails safely**: non-development profiles raise RuntimeError
-  if Flask is not installed, instead of using insecure http.server fallback.
-- Structured audit logging with tamper-evident SHA-256 chain (`security/audit.py`)
-- TLS cipher and certificate validation (`security/tls_validation.py`)
-- HTTP security headers: HSTS, CSP, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy (`security/http_headers.py`)
-- Secret file permissions validation (`security/file_permissions.py`)
-- Prometheus metrics export with `/metrics` endpoint (`monitoring/prometheus.py`)
-- OpenAPI 3.0 specification for health, audit, and metrics endpoints (`docs/api/openapi.v1.yaml`)
-- `vnc-remote secrets check` command for TLS and file permission validation
-- `/audit` and `/audit/verify` endpoints for audit log access
-- Centralized error handling with error code registry (`core/errors.py`)
-- Idempotency tests for config loading and profile application
-- Monitoring runbook (`docs/runbook/monitoring.md`)
-- Migration guide (`docs/migration/README.md`)
-- **Let's Encrypt issuance**: `security/certificates.py::request_letsencrypt()`
-  requests real certificates via certbot (nginx plugin, standalone fallback)
-  when `DUCK_DOMAIN`+`EMAIL` are set — restores parity with the legacy
-  `make ssl-setup` flow.
-- **Alert dispatch** (`monitoring/alerts.py`): Discord embeds, generic JSON
-  webhook, and SMTP email channels gated by `ALERTS_ENABLED`; fired on
-  service start failures and watchdog state transitions.
-- **Per-service watchdog** (`service_manager.watchdog_tick`): runs inside
-  `vnc-remote service --run` and `start --foreground`, checks all enabled
-  services every `HEALTHCHECK_INTERVAL` seconds, and restarts dead
-  services when `AUTO_RESTART=true`.
-
-### Changed
-- **Rate limiting consolidated**: `rate_limiting.py` removed; all rate limiting
-  is now in `rate_limit.py` (canonical module with both RateLimiter class
-  and check_rate_limit function).
-- Auth gateway now writes structured audit entries for all login attempts
-- Flask app applies security headers to all responses via `after_request`
-- ROADMAP updated to reflect completed items
-- **Dead code pruned (Python)**: removed `lifecycle.health_check()`,
-  `lifecycle.is_running()`, `service_manager.is_running()`,
-  `auth_gateway.logout()`, `set_permissions()` in both platform
-  `permissions.py` modules, and the unused `install_service`/`start_service`/
-  `stop_service`/`service_status`/`configure_firewall`/`configure_permissions`
-  methods from `PlatformAdapter` and both adapters (the canonical installers
-  in `platform/{linux,windows}/installer.py` use standalone functions).
-- **Dead code pruned (Bash)**: removed unused `INDEX_FILE`/`VNC_FILE`
-  exports; wired previously-unconnected alert/notify hooks
-  (`alert_service_failure`, `alert_ssl_expiry`, `alert_ssl_renewal`,
-  `alert_system_error`, `alert_cleanup`, `alert_shutdown`, `notify_ssl_expiry`,
-  `notify_ssl_renewal`, `notify_cleanup_complete`, `notify_shutdown`,
-  `monitoring_status`, `validate_dependencies`, `update_system_packages`,
-  `show_logs`, `validate_input`) into their corresponding call sites.
-- **SMTP alert fallback**: `send_email_alert()` now uses `ALERT_SMTP_*`
-  config via a Python `smtplib` fallback when `mail`/`sendmail` are absent.
-- **Backup listing**: `vnc-remote backup --list` lists available backups
-  (previously `list_backups()` was unused).
-
-### Fixed
 - `pyproject.toml`: removed Python 3.8/3.9/3.10 classifiers, set ruff/black
   target to py311 (was contradicting requires-python>=3.11).
 - SameSite cookie policy: Flask and sessions.py both default to Lax
@@ -864,6 +841,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   profile-value aliases on a renamed `VNC_REMOTE_PROFILE` line are
   now migrated too.
 
+### Security
+- **Health endpoints fail closed on public binds**: `HEALTH_AUTH_TOKEN`
+  empty now only grants open access when every health-serving bind
+  (`HEALTH_WEB_HOST`, `USER_UI_HOST`, `BIND_HOST`) is loopback; a public
+  bind without a token returns 401 instead of exposing `/audit`,
+  `/metrics` and service state.
+- **Terminal accepts `vnc_session` cookie**: the terminal page and its
+  xterm.js assets now accept the same session cookie the WebSocket
+  upgrade already required, removing a double Basic-auth challenge.
+- **Stale generated credentials purged**: setting a credential in `.env`
+  (or rotating it via `secrets rotate`) removes the stale entry from
+  `generated_credentials.env` so deleting the env var later cannot
+  resurrect the old generated password.
+- **`secrets redact` parity**: falls back to persisted generated
+  credentials so `redact` and `status` cannot disagree about whether a
+  credential is configured.
+- **BREAKING — `vnc_session` cookie name collision resolved**: Flask's own session
+  cookie was named `vnc_session` while the non-Flask services (noVNC,
+  terminal, audio, gamepad, landing) read the same name expecting the
+  raw HMAC session token — WebSocket cookie-auth could never succeed
+  for UI logins. Flask's cookie is now `vnc_flask_session`
+  (`SESSION_COOKIE_NAME`, collision-guarded), and login issues the
+  signed session token as the `vnc_session` cookie the services verify.
+
 ## [0.2.0] - 2026-09-11
 
 ### Added
@@ -953,3 +954,7 @@ to Linux/Raspberry Pi and Windows machines.
 - **Linux/Raspberry Pi**: Raspberry Pi OS (64-bit), Ubuntu 22.04+, Debian 12+
 - **Windows**: Windows 10+ with Git Bash, Python 3.11+, UltraVNC binaries
 - **Client**: Any modern web browser (Chrome, Firefox, Safari, Edge)
+
+[Unreleased]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/alesanfe/vnc-remote-secure/releases/tag/v0.1.0
