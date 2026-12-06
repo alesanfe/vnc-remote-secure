@@ -1,0 +1,50 @@
+# Release engineering procedure (REL-011)
+
+## Pre-release gate (all mandatory)
+
+1. `bash tests/run_tests.sh` green on the release commit.
+2. `vnc-remote doctor` free of blocking failures on a production-like host.
+3. `vnc-remote status --json` — no known false negatives.
+4. Backup → verify --deep → restore demonstrated within the quarter
+   (drill D2, `docs/runbook/backup.md`).
+5. Upgrade + rollback drill from the previous minor executed
+   (`docs/migration/0.2-to-0.3.md` procedure).
+6. Zero open P0/P1 regressions.
+
+## Cutting the release
+
+1. **Version sync**: bump `pyproject.toml` only (single source of
+   truth — the consistency test enforces it everywhere else).
+2. **Changelog**: move `[Unreleased]` entries into the new version
+   section, keep the comparison links correct.
+3. **Migration guide** published for any breaking change.
+4. Tag: `git tag -s vX.Y.Z -m "vX.Y.Z"` — signed, never lightweight.
+5. CI builds artifacts (wheels/sdist/installers) — never hand-built.
+6. **Checksums published**: sha256 for every artifact, signed with
+   the same key as the tag.
+7. **Release notes** must include: breaking changes, behavior
+   changes, known risks, and the rollback procedure.
+
+## Post-release validation
+
+Within 24h of tagging:
+- install the artifact on a clean host and run doctor + smoke flow;
+- upgrade one real deployment through the documented procedure;
+- confirm `vnc-remote version` reports the release everywhere.
+
+## Recalling a defective release
+
+1. **Immediately** mark the release as withdrawn in the release
+   notes and pin a notice at the top of the changelog — silent
+   deletion rewrites history downstream users may mirror.
+2. Yank the artifacts from the distribution channel (PyPI `yank`,
+   GitHub release marked pre-release) — yanking keeps the version
+   number burned so a fixed re-release MUST use a new patch version.
+3. Published checksums stay published (they document what NOT to
+   install); add the withdrawn marker next to them.
+4. Notify through the same channel the release was announced on,
+   with the rollback procedure for anyone already upgraded:
+   `vnc-remote upgrade --rollback`.
+5. Post-mortem: root cause, why the gate missed it, and the new
+   test that now covers it — added to `docs/project/debt-matrix.md`
+   if systemic.
