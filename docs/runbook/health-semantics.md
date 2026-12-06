@@ -71,12 +71,31 @@ Per-service states (machine consumers must key on `state`, never on
 | `stopped` | no pid file — never started, stopped, or crash already cleaned |
 | `disabled` | service intentionally not enabled |
 | `unknown` | probe indeterminate (permissions, missing socket table) |
+| `starting` | pid alive, probe not yet passing, pid file younger than 45s — boot in progress, never a degraded-page |
 
 Exit codes (stable contract): **0** every enabled service healthy,
 **1** degraded (some healthy, some not), **2** failed (none healthy —
 including "nothing running at all"). Disabled services never affect the
 aggregate. JSON consumers read `aggregate`, `evaluated_at` and `version`
 from the top-level envelope.
+
+## `vnc-remote doctor` blocking semantics (REL-007)
+
+Classification: **ok/warn/fail/skip** per check. Blocking contract:
+
+- **fail** blocks: exit code 1, `healthy: false` in JSON — the system
+  must not be considered ready. Examples: weak/default password, public
+  RFB with nginx fronting, missing frontend bundle.
+- **warn** does NOT block but must be triaged: degraded security posture
+  or missing optional hardening (backup encryption, systemd not enabled).
+- **skip** is neutral: the check does not apply to this host/install
+  (no systemd, no public hostname, optional feature off). A skip is
+  never a silent pass — the output shows it explicitly.
+- **ok** passes.
+
+Fails and warns should carry a `hint` with the concrete remediation;
+a bare diagnosis without its fix is a doctor bug. Hints must never
+embed secret values.
 
 ## Timeouts, retries, jitter
 

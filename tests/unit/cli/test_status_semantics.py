@@ -118,3 +118,158 @@ class TestJsonEnvelope:
         # disabled services do not drag the aggregate down
         assert run({"a": {"running": True, "state": "healthy"},
                     "b": {"running": False, "state": "disabled", "enabled": False}}) == 0
+
+
+class TestStartupGrace:
+    """REL-008 — no false negatives during startup."""
+
+    def test_fresh_pid_failed_probe_is_starting(self, monkeypatch, tmp_path):
+        import os
+        import time
+
+        import vnc_remote_secure.core.service_manager as sm
+
+        pid_file = tmp_path / "terminal.pid"
+        pid_file.write_text("1234")
+        # fresh pid file — service started seconds ago
+        monkeypatch.setattr(sm, "_pid_dir", lambda: str(tmp_path))
+        monkeypatch.setattr(sm, "_read_pid", lambda s: 1234)
+        monkeypatch.setattr(sm, "_pid_alive", lambda p: True)
+        monkeypatch.setattr(sm, "_pid_is_ours", lambda p, s: True)
+        monkeypatch.setattr(sm, "_service_port_map", lambda c: {"terminal": 5000})
+        monkeypatch.setattr(sm, "_enabled_services", lambda c: ["terminal"])
+        monkeypatch.setattr(sm, "_clear_pid", lambda s: None)
+        monkeypatch.setattr(sm, "_port_accepting", lambda p: False)  # probe not up yet
+        monkeypatch.setattr(sm, "_PASSIVE_PROBE_SERVICES", set())
+        monkeypatch.setattr(sm, "get_config", lambda: {})
+        st = sm.status_all()["terminal"]
+        assert st["state"] == "starting"
+        assert "startup_age_s" in st
+
+    def test_old_pid_failed_probe_is_degraded(self, monkeypatch, tmp_path):
+        import os
+        import time
+
+        import vnc_remote_secure.core.service_manager as sm
+
+        pid_file = tmp_path / "terminal.pid"
+        pid_file.write_text("1234")
+        # age the pid file beyond the grace window
+        old = time.time() - (sm._STARTUP_GRACE_S + 60)
+        os.utime(pid_file, (old, old))
+        monkeypatch.setattr(sm, "_pid_dir", lambda: str(tmp_path))
+        monkeypatch.setattr(sm, "_read_pid", lambda s: 1234)
+        monkeypatch.setattr(sm, "_pid_alive", lambda p: True)
+        monkeypatch.setattr(sm, "_pid_is_ours", lambda p, s: True)
+        monkeypatch.setattr(sm, "_service_port_map", lambda c: {"terminal": 5000})
+        monkeypatch.setattr(sm, "_enabled_services", lambda c: ["terminal"])
+        monkeypatch.setattr(sm, "_clear_pid", lambda s: None)
+        monkeypatch.setattr(sm, "_port_accepting", lambda p: False)
+        monkeypatch.setattr(sm, "_PASSIVE_PROBE_SERVICES", set())
+        monkeypatch.setattr(sm, "get_config", lambda: {})
+        st = sm.status_all()["terminal"]
+        assert st["state"] == "degraded"
+
+
+class TestOperationalState:
+    """REL-008 — backup/cert/migration posture in the envelope."""
+
+    def test_envelope_has_operational_block(self, monkeypatch, capsys):
+        import types
+        from vnc_remote_secure.cli.commands import lifecycle
+
+        monkeypatch.setattr(
+            "vnc_remote_secure.core.service_manager.status_all",
+            lambda: {"terminal": {"pid": 1, "running": True, "state": "healthy"}},
+        )
+        monkeypatch.setattr(
+            "vnc_remote_secure.monitoring.health.get_service_health", lambda: {}
+        )
+        capsys.readouterr()
+        lifecycle.cmd_status(types.SimpleNamespace(json=True))
+        out = json.loads(capsys.readouterr().out)
+        assert "operational" in out
+        for facet in ("last_backup", "certificates", "migrations"):
+            assert facet in out["operational"]
+            assert "state" in out["operational"][facet]
+
+    def test_operational_never_raises(self, monkeypatch):
+        from vnc_remote_secure.cli.commands.lifecycle import _operational_state
+
+        # even with everything broken/missing the helper returns states
+        state = _operational_state()
+        for facet in ("last_backup", "certificates", "migrations"):
+            assert state[facet]["state"] in (
+                "ok", "stale", "missing", "unknown", "expired", "expiring",
+                "not-configured", "current", "pending",
+            )
+
+    def test_backup_states(self, monkeypatch, tmp_path):
+        import os
+        import time
+
+        from vnc_remote_secure.cli.commands import lifecycle
+
+        # missing backups
+        monkeypatch.setattr(
+            "vnc_remote_secure.core.backup.list_backups", lambda: []
+        )
+        assert lifecycle._operational_state()["last_backup"]["state"] == "missing"
+
+        # fresh backup
+        fresh = tmp_path / "backup_fresh.tar.zst"
+        fresh.write_text("x")
+        monkeypatch.setattr(
+            "vnc_remote_secure.core.backup.list_backups", lambda: [str(fresh)]
+        )
+        st = lifecycle._operational_state()["last_backup"]
+        assert st["state"] == "ok" and st["age_hours"] < 1
+
+        # stale backup (8 days)
+        old = time.time() - 8 * 86400
+        os.utime(fresh, (old, old))
+        assert lifecycle._operational_state()["last_backup"]["state"] == "stale"
+
+
+class TestDependencyImpact:
+    """REL-008 — degraded dependency chains visible in the envelope."""
+
+    def test_dependent_listed_when_upstream_down(self, monkeypatch, capsys):
+        import types
+        from vnc_remote_secure.cli.commands import lifecycle
+
+        monkeypatch.setattr(
+            "vnc_remote_secure.core.service_manager.status_all",
+            lambda: {
+                "websockify": {"pid": None, "running": False, "state": "failed"},
+                "novnc": {"pid": 5, "running": True, "state": "healthy"},
+                "terminal": {"pid": 6, "running": True, "state": "healthy"},
+            },
+        )
+        monkeypatch.setattr(
+            "vnc_remote_secure.monitoring.health.get_service_health", lambda: {}
+        )
+        capsys.readouterr()
+        lifecycle.cmd_status(types.SimpleNamespace(json=True))
+        out = json.loads(capsys.readouterr().out)
+        assert "dependency_impact" in out
+        # novnc depends on websockify — healthy process, dead upstream
+        assert out["dependency_impact"].get("novnc") == ["websockify"]
+        # terminal has no dependencies — never impacted
+        assert "terminal" not in out["dependency_impact"]
+
+    def test_no_impact_when_all_healthy(self, monkeypatch, capsys):
+        import types
+        from vnc_remote_secure.cli.commands import lifecycle
+
+        monkeypatch.setattr(
+            "vnc_remote_secure.core.service_manager.status_all",
+            lambda: {"terminal": {"pid": 1, "running": True, "state": "healthy"}},
+        )
+        monkeypatch.setattr(
+            "vnc_remote_secure.monitoring.health.get_service_health", lambda: {}
+        )
+        capsys.readouterr()
+        lifecycle.cmd_status(types.SimpleNamespace(json=True))
+        out = json.loads(capsys.readouterr().out)
+        assert out["dependency_impact"] == {}

@@ -380,6 +380,78 @@ def _aggregate_state(states: list) -> str:
     return "degraded"
 
 
+def _operational_state() -> dict:
+    """Backup/certificate/migration posture for the status envelope.
+
+    REL-008 — never raises: operational metadata must not break the
+    status command itself. Each facet degrades to {"state": "unknown"}.
+    """
+    import time as _time
+
+    state = {}
+    # --- last backup ---
+    try:
+        from vnc_remote_secure.core.backup import list_backups
+
+        backups = list_backups()
+        if backups:
+            age_h = (_time.time() - os.path.getmtime(backups[0])) / 3600
+            state["last_backup"] = {
+                "age_hours": round(age_h, 1),
+                "count": len(backups),
+                # stale = older than a week: the drill cadence expects
+                # fresher restore points than that
+                "state": "ok" if age_h < 168 else "stale",
+            }
+        else:
+            state["last_backup"] = {"state": "missing"}
+    except Exception:  # noqa: BLE001
+        state["last_backup"] = {"state": "unknown"}
+    # --- certificate expiry ---
+    try:
+        from vnc_remote_secure.security.certificates import _resolve_cert_key_paths
+
+        cert, _key = _resolve_cert_key_paths(None, None)
+        if cert and os.path.isfile(cert):
+            from cryptography import x509
+
+            with open(cert, "rb") as fh:
+                cert_obj = x509.load_pem_x509_certificate(fh.read())
+            try:
+                not_after = cert_obj.not_valid_after_utc
+            except AttributeError:
+                not_after = cert_obj.not_valid_after
+            import datetime as _dt
+
+            now = _dt.datetime.now(_dt.timezone.utc)
+            if not_after.tzinfo is None:
+                not_after = not_after.replace(tzinfo=_dt.timezone.utc)
+            days = (not_after - now).days
+            state["certificates"] = {
+                "expiry_days": days,
+                "state": "expired" if days < 0 else "expiring" if days < 14 else "ok",
+            }
+        elif cert:
+            state["certificates"] = {"state": "missing"}
+        else:
+            state["certificates"] = {"state": "not-configured"}
+    except Exception:  # noqa: BLE001
+        state["certificates"] = {"state": "unknown"}
+    # --- config migrations ---
+    try:
+        from vnc_remote_secure.core.config_migration import migrate_env
+
+        changes = migrate_env(dry_run=True)
+        pending = len(changes.get("changes", [])) if isinstance(changes, dict) else 0
+        state["migrations"] = {
+            "pending": pending,
+            "state": "pending" if pending else "current",
+        }
+    except Exception:  # noqa: BLE001
+        state["migrations"] = {"state": "unknown"}
+    return state
+
+
 def cmd_status(args):
     """Check system status from real PIDs and health checks.
 
@@ -411,12 +483,29 @@ def cmd_status(args):
             from vnc_remote_secure import __version__ as _ver
         except Exception:  # noqa: BLE001
             _ver = "unknown"
+        # REL-008 — degraded dependency chains: when a service is down
+        # its dependents are impacted even when their own process looks
+        # healthy (novnc serving without websockify is a dead end).
+        try:
+            from vnc_remote_secure.core.service_manager import _RECOVERY_MATRIX
+
+            down = {n for n, v in results.items()
+                    if v.get("state") in ("failed", "stopped", "degraded")}
+            dep_impact = {}
+            for svc, meta in _RECOVERY_MATRIX.items():
+                blockers = [d for d in meta.get("depends_on", ()) if d in down]
+                if blockers and svc not in down:
+                    dep_impact[svc] = blockers
+        except Exception:  # noqa: BLE001 - impact map is best-effort
+            dep_impact = {}
         print(json.dumps({
             "evaluated_at": datetime.now(timezone.utc).isoformat(),
             "version": _ver,
             "aggregate": _aggregate_state(states),
             "services": results,
             "port_health": port_health,
+            "dependency_impact": dep_impact,
+            "operational": _operational_state(),
         }, indent=2))
     else:
         print(f"{'Service':<12} {'PID':<8} {'Running':<8} {'Port'}")

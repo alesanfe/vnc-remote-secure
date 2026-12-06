@@ -964,6 +964,21 @@ def status_all() -> dict:
         # functional probe failed while the pid is alive.
         if pid and alive is False and _pid_alive(pid):
             entry["state"] = "degraded"
+            # REL-008 — startup grace: a service whose pid file is
+            # younger than the startup window is still booting (uvicorn
+            # imports, cert loading, sqlite init). Reporting degraded
+            # in that window is a false negative that pages operators
+            # for a healthy-in-progress boot.
+            try:
+                import time as _time
+
+                pid_file = os.path.join(str(_pid_dir()), f"{service}.pid")
+                age = _time.time() - os.path.getmtime(pid_file)
+                if age < _STARTUP_GRACE_S:
+                    entry["state"] = "starting"
+                    entry["startup_age_s"] = round(age, 1)
+            except (OSError, AttributeError):
+                pass
         if port:
             entry["port"] = port
         result[service] = entry
@@ -980,6 +995,11 @@ _last_watchdog_dead: set = set()
 # Restart throttling: timestamps of recent auto-restarts per service.
 # Without a cap, a permanently broken service would be respawned every
 # watchdog tick forever (~2880 restarts/day at the 30s default).
+# Startup grace window: services younger than this whose probe has
+# not yet succeeded report 'starting' instead of 'degraded' (REL-008 —
+# no false negatives during boot).
+_STARTUP_GRACE_S = 45
+
 _RESTART_WINDOW_S = 600
 _RESTART_MAX = 5
 _restart_history: dict = {}
