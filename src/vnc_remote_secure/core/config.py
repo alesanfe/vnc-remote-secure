@@ -637,6 +637,22 @@ def _validate_user_passwords(
         validate_password(landing_password, "LANDING_PASSWORD")
 
 
+def _valid_geometry(value: str) -> bool:
+    """True for WIDTHxHEIGHT with plausible desktop dimensions.
+
+    The schema pattern is ^\\d+x\\d+$; the runtime additionally
+    sanity-bounds each dimension so a typo like 99999x99999 fails at
+    config time instead of inside Xvnc.
+    """
+    import re
+
+    m = re.fullmatch(r"(\d+)x(\d+)", str(value).strip())
+    if not m:
+        return False
+    width, height = int(m.group(1)), int(m.group(2))
+    return 200 <= width <= 16384 and 200 <= height <= 16384
+
+
 def _safe_int(
     env_name: str, default: int, minimum: "int | None" = None, maximum: "int | None" = None
 ) -> int:
@@ -872,7 +888,13 @@ def _get_optional_features_config():
         # Shell for web terminal
         "webterm_shell": os.environ.get("WEBTERM_SHELL", DEFAULT_WEBTERM_SHELL),
         # VNC display settings
-        "vnc_geometry": os.environ.get("VNC_GEOMETRY", DEFAULT_VNC_GEOMETRY),
+        # REL-004: geometry validated at runtime exactly like the schema
+        # does (^\d+x\d+$) — an invalid value must not reach vncserver
+        # argv, where it would fail with an opaque Xvnc error instead of
+        # an actionable one. Same fallback contract as vnc_depth below.
+        "vnc_geometry": (lambda g: g if _valid_geometry(g) else DEFAULT_VNC_GEOMETRY)(
+            os.environ.get("VNC_GEOMETRY", DEFAULT_VNC_GEOMETRY)
+        ),
         # Schema restricts VNC_DEPTH to {8,16,24,32} — the runtime must
         # agree or `config validate` would reject values it accepts.
         "vnc_depth": (lambda v: v if v in (8, 16, 24, 32) else DEFAULT_VNC_DEPTH)(

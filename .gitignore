@@ -149,17 +149,20 @@ vendor/bin/
 /vendor/
 
 # --- Diagnostic / temp test files ---
-debug_*.py
-debug_*.sh
-check_*.py
-check_*.sh
-free_ports.sh
-test_ttyd_*.py
-test_ttyd_*.sh
-test_vnc_*.py
-test_webterm*.py
-test_final.py
-test_health_json.py
+# anchored to repo root: unanchored, these legacy scratch patterns
+# silently swallow legitimate test files in subdirectories (e.g.
+# tests/unit/core/test_vnc_regressions.py — found the hard way)
+/debug_*.py
+/debug_*.sh
+/check_*.py
+/check_*.sh
+/free_ports.sh
+/test_ttyd_*.py
+/test_ttyd_*.sh
+/test_vnc_*.py
+/test_webterm*.py
+/test_final.py
+/test_health_json.py
 health_*.log
 landing_*.log
 ttyd_*.log

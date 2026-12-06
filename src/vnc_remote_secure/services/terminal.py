@@ -293,6 +293,41 @@ def _interrupt_text():
     return "\r\n\x1b[31m^C\x1b[0m\r\n"
 
 
+# REL-005 — concurrent connection cap. Each open terminal spawns shell
+# processes on demand; an unbounded connection count is a resource-
+# exhaustion vector even behind auth (stolen cookie, careless operator
+# with 50 tabs). The cap is deliberately generous for interactive use
+# and configurable via TERMINAL_MAX_CONNECTIONS (0 disables).
+_active_connections = 0
+_active_connections_lock = threading.Lock()
+
+
+def _max_connections() -> int:
+    try:
+        return int(os.environ.get("TERMINAL_MAX_CONNECTIONS", "10"))
+    except ValueError:
+        return 10
+
+
+def _try_acquire_connection() -> bool:
+    """Atomically take a connection slot, respecting the configured cap."""
+    global _active_connections
+    limit = _max_connections()
+    if limit <= 0:
+        return True
+    with _active_connections_lock:
+        if _active_connections >= limit:
+            return False
+        _active_connections += 1
+        return True
+
+
+def _release_connection() -> None:
+    global _active_connections
+    with _active_connections_lock:
+        _active_connections = max(0, _active_connections - 1)
+
+
 class _WSRequest:
     """Duck-typed request shim over a Starlette WebSocket.
 
@@ -1090,6 +1125,17 @@ def make_app():
             )
             await websocket.close(code=code, reason=reason)
             return
+        # REL-005 — concurrency cap checked after auth (so probing the
+        # limit requires valid credentials) and before accept (so the
+        # rejection is a clean close, not an abrupt mid-session cut).
+        # 1013 = try again later — the honest signal for a full server.
+        if not _try_acquire_connection():
+            logger.warning(
+                "Terminal connection rejected: concurrent limit reached (%d)",
+                _max_connections(),
+            )
+            await websocket.close(code=1013, reason="too many concurrent sessions")
+            return
         await websocket.accept()
         loop = asyncio.get_running_loop()
         TerminalWebSocket.main_loop = _LoopAdapter(loop)
@@ -1113,6 +1159,7 @@ def make_app():
         except Exception as e:  # noqa: BLE001 - disconnect mid-recv
             logger.debug("Terminal receive ended: %s", e)
         finally:
+            _release_connection()
             session.on_close()
 
     return app

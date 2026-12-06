@@ -42,7 +42,8 @@ CLI canónico en Python (vnc-remote → vnc_remote_secure.cli:main)
 ### Entry points
 
 - **Canonical CLI**: `vnc-remote` (Bash thin wrapper) → `vnc_remote_secure.cli:main` (Python)
-  - Commands: `start`, `stop`, `restart`, `status`, `doctor`, `install`, `uninstall`, `backup`, `restore`, `session`, `operator`, `secrets`, `config`, `security`, `upgrade`, `maintenance`, `verify`, `service`, `version`, `recording`, `desktop`, `power`, `system-user`, `help`
+  - Commands: `start`, `stop`, `restart`, `status`, `doctor`, `install`, `uninstall`, `backup`, `restore`, `session`, `operator`, `secrets`, `config`, `security`, `upgrade`, `maintenance`, `verify`, `service`, `version`, `recording`, `desktop`, `power`, `system-user`, `deploy`, `help`
+  - `deploy` (REL-003): selective service restart — maps changed files to impacted services (`--files`/`--since-ref`/`--services`), never restarts the Xvnc/websockify binaries for Python-only changes, nginx reload validated with `nginx -t` + rollback, journaled, `--dry-run`/`--json`
 - **Windows PowerShell**: `VncRemote.ps1` and `src/vnc_remote_secure/native/windows/VncRemote.psm1` (thin
   compatibility wrappers — all commands delegate to the Python CLI via
   `Invoke-PythonCli`; PowerShell verb names map to Python subcommands:

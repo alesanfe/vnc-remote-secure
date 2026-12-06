@@ -11,6 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      below is v0.3.0 scope. Breaking changes are marked **BREAKING**. -->
 
 ### Added
+- **Doctor remediation hints + disk check (REL-007 partial)**: failing
+  and warning doctor checks can now carry an actionable `hint` field —
+  surfaced in JSON output and as `-> fix:` lines in human output. Wired
+  for the secret-strength and backup-encryption findings. New
+  `disk.space` check watches byte AND inode headroom on data/log volumes
+  (fail <5%, warn <15%).
+- **nginx edge hardening (REL-006 partial)**: template now bounds
+  `client_max_body_size 1m`; regression tests pin the WS upgrade headers,
+  security-header dedup, X-Forwarded handling and cache policy.
+- **Terminal concurrency cap (REL-005)**: `TERMINAL_MAX_CONNECTIONS`
+  (default 10, 0 = unlimited) bounds concurrent web terminal sessions;
+  over-limit upgrades are rejected with WS 1013 (try again later) after
+  auth but before accept. Thread-safe slot accounting.
+- **Geometry validation (REL-004)**: `VNC_GEOMETRY` is now validated at
+  runtime (`WIDTHxHEIGHT`, dimensions 200–16384) matching the schema —
+  invalid values fall back to the default instead of reaching Xvnc argv.
 - **Status semantics (REL-008 partial)**: `vnc-remote status` now classifies
   every service into canonical states — `healthy`/`degraded` (alive but not
   serving)/`failed` (pid file, dead process)/`stopped`/`disabled`/`unknown` —
@@ -187,6 +203,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of a share preview. Ask the operator for a fresh link.
 
 ### Fixed
+- **e2e flake `test_ephemeral_rfb_e2e` root-caused and fixed**: the raw
+  WebSocket test client ignored server keepalive pings instead of
+  answering pong — uvicorn (20s ping + 20s timeout) tore the connection
+  down at exactly 40s whenever CPU starvation stalled the RFB chain,
+  failing with `1011 keepalive ping timeout`. The client now pongs
+  correctly. Also: fake RFB server binds synchronously in its constructor
+  (eliminating the bind race) and accept timeout raised 20s→120s.
 - **Terminal WebSocket upgrade race**: rejected or unauthenticated
   `/terminal/ws` upgrades now close cleanly with a WebSocket policy code
   instead of surfacing a spurious HTTP 500; terminal authentication runs

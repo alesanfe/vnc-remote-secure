@@ -593,6 +593,12 @@
       "maximum": 86400,
       "description": "Seconds of terminal inactivity before the WebSocket is closed (default 900; 0 disables). Activity counts client input and server output."
     },
+    "TERMINAL_MAX_CONNECTIONS": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 10,
+      "description": "Maximum concurrent web terminal sessions (0 = unlimited)."
+    },
     "TERMINAL_MSG_RATE": {
       "type": "integer",
       "minimum": 0,

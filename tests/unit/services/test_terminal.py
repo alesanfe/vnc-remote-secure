@@ -833,3 +833,68 @@ class TestWebSocketAsgiLifecycle:
         ):
             pass
         assert len(calls) == 1
+
+
+class TestConcurrentConnectionCap:
+    """REL-005 — concurrent connection limits are defined and enforced."""
+
+    def test_acquire_up_to_limit(self, monkeypatch):
+        from vnc_remote_secure.services import terminal as t
+
+        monkeypatch.setattr(t, "_active_connections", 0)
+        monkeypatch.setenv("TERMINAL_MAX_CONNECTIONS", "3")
+        assert t._try_acquire_connection() is True
+        assert t._try_acquire_connection() is True
+        assert t._try_acquire_connection() is True
+        assert t._try_acquire_connection() is False  # 4th over the cap
+
+    def test_release_frees_slot(self, monkeypatch):
+        from vnc_remote_secure.services import terminal as t
+
+        monkeypatch.setattr(t, "_active_connections", 0)
+        monkeypatch.setenv("TERMINAL_MAX_CONNECTIONS", "1")
+        assert t._try_acquire_connection() is True
+        assert t._try_acquire_connection() is False
+        t._release_connection()
+        assert t._try_acquire_connection() is True
+
+    def test_release_never_goes_negative(self, monkeypatch):
+        from vnc_remote_secure.services import terminal as t
+
+        monkeypatch.setattr(t, "_active_connections", 0)
+        t._release_connection()
+        assert t._active_connections == 0
+
+    def test_zero_disables_cap(self, monkeypatch):
+        from vnc_remote_secure.services import terminal as t
+
+        monkeypatch.setattr(t, "_active_connections", 999)
+        monkeypatch.setenv("TERMINAL_MAX_CONNECTIONS", "0")
+        assert t._try_acquire_connection() is True
+
+    def test_invalid_env_uses_default(self, monkeypatch):
+        from vnc_remote_secure.services import terminal as t
+
+        monkeypatch.setenv("TERMINAL_MAX_CONNECTIONS", "garbage")
+        assert t._max_connections() == 10
+
+    def test_concurrent_acquisition_thread_safe(self, monkeypatch):
+        import threading
+
+        from vnc_remote_secure.services import terminal as t
+
+        monkeypatch.setattr(t, "_active_connections", 0)
+        monkeypatch.setenv("TERMINAL_MAX_CONNECTIONS", "50")
+        acquired = []
+
+        def worker():
+            if t._try_acquire_connection():
+                acquired.append(1)
+
+        threads = [threading.Thread(target=worker) for _ in range(100)]
+        for th in threads:
+            th.start()
+        for th in threads:
+            th.join()
+        # exactly the cap acquired — no overshoot from racing increments
+        assert len(acquired) == 50
