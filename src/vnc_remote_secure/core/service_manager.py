@@ -923,6 +923,15 @@ def status_all() -> dict:
                     alive = _port_listening(port) is not False
                 else:
                     alive = _port_accepting(port)
+        # REL-008 — canonical per-service state. Process existence alone
+        # is never 'healthy': the functional probe decides. ``failed``
+        # means a pid file existed but the process is dead (crashed
+        # without cleanup); once the stale file is cleared, subsequent
+        # reads honestly report ``stopped`` — the crash itself is in the
+        # audit log and watchdog transition alerts.
+        probe_indeterminate = False
+        if alive and port and service != "nginx" and service in _PASSIVE_PROBE_SERVICES:
+            probe_indeterminate = _port_listening(port) is None
         entry = {
             "pid": pid,
             "running": alive,
@@ -931,6 +940,30 @@ def status_all() -> dict:
             # Intentionally disabled — report as such instead of
             # looking like a crashed service.
             entry["enabled"] = False
+            entry["state"] = "disabled"
+        elif alive and probe_indeterminate:
+            entry["state"] = "unknown"
+        elif alive and port and service != "nginx":
+            # The probe already ran above: alive is only still True when
+            # it passed — a live process with a dead listener has
+            # alive=False by now.
+            entry["state"] = "healthy"
+        elif alive:
+            entry["state"] = "healthy"
+        elif pid:
+            entry["state"] = "failed"
+        elif alive is False and pid is None and service in enabled:
+            # Never started (or crashed and already cleaned): cannot
+            # distinguish operator stop from post-cleanup crash here —
+            # but a service that SHOULD be up and is not is 'stopped',
+            # not 'healthy', and that distinction is what matters.
+            entry["state"] = "stopped"
+        else:
+            entry["state"] = "unknown"
+        # A live-but-not-serving process is degraded, not failed: the
+        # functional probe failed while the pid is alive.
+        if pid and alive is False and _pid_alive(pid):
+            entry["state"] = "degraded"
         if port:
             entry["port"] = port
         result[service] = entry

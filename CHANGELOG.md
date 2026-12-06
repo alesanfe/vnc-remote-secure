@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      below is v0.3.0 scope. Breaking changes are marked **BREAKING**. -->
 
 ### Added
+- **Status semantics (REL-008 partial)**: `vnc-remote status` now classifies
+  every service into canonical states — `healthy`/`degraded` (alive but not
+  serving)/`failed` (pid file, dead process)/`stopped`/`disabled`/`unknown` —
+  and never reports healthy from process existence alone. JSON output gains a
+  stable envelope: `evaluated_at` timestamp, deployed `version`, system-level
+  `aggregate` state. Documented exit codes: 0 all healthy, 1 degraded, 2
+  failed. Disabled services no longer drag the aggregate.
 - **Selective deployment (REL-003)**: new `vnc-remote deploy` command maps
   changed files to impacted services and restarts only those — a terminal
   fix no longer bounces the VNC desktop. External binaries (Xvnc/websockify)

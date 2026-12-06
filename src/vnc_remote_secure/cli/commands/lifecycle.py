@@ -363,8 +363,31 @@ def cmd_restart(args):
     return 0 if not failed else 1
 
 
+def _aggregate_state(states: list) -> str:
+    """Aggregate per-service states into one system-level state.
+
+    REL-008 vocabulary: healthy (every enabled service healthy),
+    degraded (some down/failed/degraded, some healthy), failed (none
+    healthy), unknown (no data at all).
+    """
+    if not states:
+        return "unknown"
+    healthy = sum(1 for st in states if st == "healthy")
+    if healthy == len(states):
+        return "healthy"
+    if healthy == 0:
+        return "failed"
+    return "degraded"
+
+
 def cmd_status(args):
-    """Check system status from real PIDs and health checks."""
+    """Check system status from real PIDs and health checks.
+
+    Exit codes (REL-008, stable contract):
+      0 — every enabled service healthy
+      1 — degraded: some services healthy, some down/failed/unknown
+      2 — failed: no enabled service healthy
+    """
     from vnc_remote_secure.core.service_manager import status_all
 
     results = status_all()
@@ -376,7 +399,25 @@ def cmd_status(args):
     except (ImportError, RuntimeError):
         port_health = {}
     if args.json:
-        print(json.dumps({"services": results, "port_health": port_health}, indent=2))
+        # REL-008 — stable machine-readable envelope: evaluation
+        # timestamp, deployed version, aggregate state. Consumers must
+        # key on "state" (stopped/failed/degraded/healthy/disabled/
+        # unknown), never on "running" alone.
+        from datetime import datetime, timezone
+
+        states = [v.get("state", "unknown") for v in results.values()
+                  if v.get("enabled") is not False]
+        try:
+            from vnc_remote_secure import __version__ as _ver
+        except Exception:  # noqa: BLE001
+            _ver = "unknown"
+        print(json.dumps({
+            "evaluated_at": datetime.now(timezone.utc).isoformat(),
+            "version": _ver,
+            "aggregate": _aggregate_state(states),
+            "services": results,
+            "port_health": port_health,
+        }, indent=2))
     else:
         print(f"{'Service':<12} {'PID':<8} {'Running':<8} {'Port'}")
         print(f"{'-' * 12} {'-' * 8} {'-' * 8} {'-' * 4}")
@@ -400,8 +441,12 @@ def cmd_status(args):
                 else:
                     port = "-"
             print(f"{name:<12} {pid!s:<8} {running:<8} {port}")
-    running_count = sum(1 for s in results.values() if s.get("running"))
-    return 0 if running_count else 1
+    states = [v.get("state", "unknown") for v in results.values()
+              if v.get("enabled") is not False]
+    aggregate = _aggregate_state(states)
+    if not args.json:
+        print(f"Aggregate: {aggregate}")
+    return {"healthy": 0, "degraded": 1}.get(aggregate, 2) if states else 2
 
 
 def cmd_service(args):

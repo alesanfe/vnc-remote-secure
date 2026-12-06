@@ -58,6 +58,26 @@ process makes systemd kill the service after the first watchdog interval
 deployment), add `WatchdogSec` only after the service has been restarted
 once with ≥ this change.
 
+## `vnc-remote status` contract (REL-008)
+
+Per-service states (machine consumers must key on `state`, never on
+`running` alone):
+
+| State | Meaning |
+|---|---|
+| `healthy` | process alive AND functional probe passes |
+| `degraded` | process alive but functional probe fails (hung) |
+| `failed` | pid file exists but process dead (crashed, not yet cleaned) |
+| `stopped` | no pid file — never started, stopped, or crash already cleaned |
+| `disabled` | service intentionally not enabled |
+| `unknown` | probe indeterminate (permissions, missing socket table) |
+
+Exit codes (stable contract): **0** every enabled service healthy,
+**1** degraded (some healthy, some not), **2** failed (none healthy —
+including "nothing running at all"). Disabled services never affect the
+aggregate. JSON consumers read `aggregate`, `evaluated_at` and `version`
+from the top-level envelope.
+
 ## Timeouts, retries, jitter
 
 - Healthcheck tick: `HEALTHCHECK_INTERVAL` (default 30 s).
