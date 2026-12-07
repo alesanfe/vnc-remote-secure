@@ -87,15 +87,20 @@ public summary; the backlog is the operational source of truth.
   no hosted runner — the production Pi deployment is the arm64
   canary (adding a self-hosted runner is an infra decision, not a
   workflow change)
-- ✅ Automated backup verification (`verify backup` decrypt + CRC,
-  weekly cron)
+- ✅ Automated backup verification (`verify backup` decrypt + CRC +
+  per-file sha256 manifest checksums v2, weekly cron); retention
+  policy `BACKUP_KEEP_COUNT`/`BACKUP_KEEP_DAYS` that never deletes
+  the last valid restore point
 - ✅ Automated restore testing (`verify backup --deep` / `POST
   /backups/verify {deep}` — extracts through the validated restore
   path and checks manifest version, `.env` syntax, PEM certs/keys
   and JSON members; failing members reported by name only)
 - ✅ Centralized error handling with structured output
-- 📋 Service health check integration with systemd — **the v0.3.0
-  blocker** (REL-001/REL-002 in the program backlog)
+- ✅ Service health check integration with systemd — native sd_notify
+  watchdog pings, canonical health semantics, WatchdogSec/StartLimit
+  in the unit template (`2381363`); watchdog dependency matrix with
+  exponential backoff (`c76adf8`); selective deploy (`d4c3e33`);
+  canonical status states + operational block (`5c27da1`, `9cccf05`)
 - ✅ Per-service watchdog with auto-restart + alerting
   (`service_manager.watchdog_tick`, `HEALTHCHECK_INTERVAL`,
   `AUTO_RESTART`)

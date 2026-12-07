@@ -1,0 +1,98 @@
+# Backlog canónico hacia v1.0.0 — inventario de tareas y estado
+
+> El texto completo y autoritativo del backlog fue entregado por el
+> propietario del producto en la sesión de ejecución (mensaje "Backlog
+> exhaustivo hacia v1.0.0"). Este archivo es el inventario operativo:
+> cada ID con su estado y evidencia, usando los estados de §1.2:
+> por-verificar / pendiente / en-curso / bloqueada /
+> implementada-por-validar / completada / aceptada-como-riesgo.
+>
+> Regla de evidencia: ninguna tarea se marca completada por existir
+> un fichero — requiere prueba reproducible o evidencia operativa.
+
+## Fase 0 — Baseline (mapeo GOV-001..007 de sesiones previas)
+
+| ID | Estado | Evidencia |
+|---|---|---|
+| BASE-001 registro estado repo | completada | commits `2125f0d`+; rama master, tag v0.2.0-safeguard |
+| BASE-002 inventario componentes | completada | `docs/project/current-capabilities.md` |
+| BASE-003 matriz trazabilidad roadmap | completada | capabilities + debt-matrix cruzados |
+| BASE-004 auditoría consola React | implementada-por-validar | capabilities la inventaria; verificación funcional fina pendiente (ADM-001) |
+| BASE-005 changelog clasificado | completada | `af04fb8` — 237 entradas clasificadas, 3 breaking marcados |
+| BASE-006 cambios incompatibles | completada | `docs/migration/0.2-to-0.3.md` (3 breaking documentados) |
+| BASE-007 versionado real auditado | completada | pyproject.toml única fuente + test consistencia (`2fd4840`) |
+| BASE-008 matriz capacidades | completada | `docs/project/current-capabilities.md` |
+| BASE-009 inventario deuda | completada | `docs/project/debt-matrix-1.0.md` |
+| BASE-010 issues/TODOs cruzados | implementada-por-validar | TODOs no escaneados exhaustivamente todavía |
+| BASE-011 auditoría tests y comando oficial | completada | `bash tests/run_tests.sh` documentado en AGENTS.md; 168 suites |
+| BASE-012 registro riesgos | completada | `docs/project/risks-1.0.md` |
+| BASE-013/014 versión | completada | **pyproject bump a 0.3.0** + psd1/test Pester sincronizados, consistency 3/3 — era inconsistente drill vs versión |
+| BASE-014 fuente verdad versión | completada | pyproject + test de consistencia verde |
+| BASE-015 proceso de release | completada | `docs/runbook/release.md` (gate, firma, recall) |
+| BASE-016 ROADMAP actualizado | completada | ROADMAP.md sincronizado: systemd integration marcada done con commits, backup verification refleja checksums v2 + retención |
+| BASE-017 changelog normalizado | completada | `af04fb8` |
+| BASE-018 política deprecación | completada | `docs/policies/deprecation.md` — ciclo announced/maintained/removed, ventanas por tipo, registro activo |
+| BASE-019 checklist release reutilizable | completada | `docs/runbook/release.md` sección gate |
+
+## v0.3.0 — Reliability
+
+### Health/lifecycle (REL-001..009)
+
+| ID | Estado | Evidencia |
+|---|---|---|
+| REL-001 auditar health checks | completada | `docs/runbook/health-semantics.md` — semántica por servicio documentada |
+| REL-002 integración systemd | completada | `2381363` — sd_notify nativo, WatchdogSec=120, StartLimit, plantilla |
+| REL-003 estados normalizados | completada | `5c27da1` — estados canónicos compartidos CLI/JSON |
+| REL-004 doctor sin falsos pos/neg | implementada-por-validar | hints+checks nuevos (`22a947b`, `f4e9aa4`); matriz instalación-válida/parcial/rota pendiente (REL-028) |
+| REL-005 status verificado | implementada-por-validar | verificado en vivo healthy; matriz de estados transitorios pendiente |
+| REL-006 watchdog selectivo | completada | `c76adf8` — matriz dependencias, tests de selección |
+| REL-007 anti restart-loops | completada | backoff exponencial+cap, alertas; tests `c76adf8` |
+| REL-008 orden arranque/parada | implementada-por-validar | orden correcto por construcción: núcleo `[vnc, terminal, novnc, websockify, landing]` antes que plugins, registro determinista; drill de boot real pendiente (host) |
+| REL-009 reinicio de host | pendiente | requiere drill en host/VM — no ejecutable sin tocar producción |
+
+### Despliegue selectivo (REL-010..015)
+
+| ID | Estado | Evidencia |
+|---|---|---|
+| REL-010 mapa dependencias | completada | `_RECOVERY_MATRIX` + deploy mapea archivos→servicios (`d4c3e33`) |
+| REL-011 despliegue selectivo | implementada-por-validar | `vnc-remote deploy` + 26 tests; prueba con PIDs reales antes/después pendiente en host |
+| REL-012 restart vs reload | implementada-por-validar | nginx reload tras `nginx -t` con rollback; otros servicios restart |
+| REL-013 idempotencia lifecycle | implementada-por-validar | invariantes start/stop sin residuo + double-stop noop testeados; install-doble en host pendiente |
+| REL-014 fallos parciales deploy | implementada-por-validar | journal persistente para operaciones interrumpidas |
+| REL-015 permisos post-deploy | pendiente | validación de ownership/permisos tras deploy por automatizar |
+
+### Backup/restore/upgrade (REL-016..025) — foco actual
+
+| ID | Estado | Evidencia |
+|---|---|---|
+| REL-016 contenido backup auditado | completada | `docs/runbook/backup.md` — inclusiones/exclusiones justificadas |
+| REL-017 integridad verify | completada | checksums v2 + deep verify (`54c320e`); **fix P0 contrato extensión `6972ed1`** — backup con output explícito era irrestaurable, hallado por el drill |
+| REL-018 restore en entorno aislado | implementada-por-validar | `TestIsolatedFullRestore` — restore real sobrescribe con bytes exactos + permisos; restore a host limpio pendiente (drill físico) |
+| REL-019 backup en caliente | completada | `TestHotBackupConsistency` — writer concurrente + integrity_check por snapshot, invariante semilla pre-commit |
+| REL-020 retención/almacenamiento | completada | `prune_backups` + BACKUP_KEEP_COUNT/DAYS, invariante nunca-borrar-última, hook post-create, 5 tests |
+| REL-021 upgrade desde 0.2.0 | implementada-por-validar | drill `--full` 11/11: wheel 0.2.0 en venv, upgrade a actual, version check — evidencia en drill-evidence |
+| REL-022 rollback a 0.2.0 | implementada-por-validar | drill v3 incluye fase rollback (reinstall baseline, versión vuelve a 0.2.0 exacta) |
+| REL-023 fallos durante upgrade | implementada-por-validar | detección de upgrade interrumpido (started sin finished) + doctor con hint de recuperación; pip/verify/backup failure ya cubiertos en tests |
+| REL-024 migración documentada | completada | `docs/migration/0.2-to-0.3.md` |
+| REL-025 evidencia ensayos | completada | `docs/project/drill-evidence/README.md` — registro con defectos y enlaces |
+
+### Regresión/publicación (REL-026..031)
+
+| ID | Estado | Evidencia |
+|---|---|---|
+| REL-026 regresiones VNC/terminal/nginx | completada | tests invariantes (`f63574e`, `b7699b4`); flake e2e byte-coalescing eliminado (`b70c5cb`); flake sqlite-stats bajo carga corregido — invariante monótono para contador global de proceso |
+| REL-027 suite en entorno limpio | implementada-por-validar | 168/168 verde en este host; entorno limpio CI pendiente |
+| REL-028 doctor/status matriz mínima | implementada-por-validar | matriz unitaria doctor (multi-fallo/parcial/garbage) — cazó 2 bugs reales (crash non-string, cobertura credenciales); status live healthy |
+| REL-029 logs sin secretos | completada | auditoría estática limpia (solo rutas/nombres) + `_SecretScrubFilter` con tests en test_logging |
+| REL-030 notas v0.3.0 | implementada-por-validar | `docs/project/release-notes-0.3.0-draft.md` — borrador completo para el gate |
+| REL-031 tag firmado v0.3.0 | bloqueada | requiere gate completo + decisión del propietario |
+
+## v0.4.0+ —ADM/DNS/IAM/DIST/SEC/OPS/OBS/DOC/UX/RC/GA
+
+Estado global: **por verificar** salvo lo ya solapado con trabajo
+previo (catálogo de operaciones `engine/domain/operations.py` +
+matriz de paridad `tools/parity_matrix.py` cubren gran parte de
+ADM-014/015; forward-auth existe en producción pero sin documentar
+formalmente — IAM-001/002 pendientes). La ejecución sigue el orden
+de dependencias §13: no empezar fases superiores hasta cerrar el
+gate 0.3.0.

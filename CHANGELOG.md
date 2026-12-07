@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      below is v0.3.0 scope. Breaking changes are marked **BREAKING**. -->
 
 ### Added
+- **Backup retention policy (REL-020)**: `BACKUP_KEEP_COUNT` (default
+  10) and `BACKUP_KEEP_DAYS` (default 30) prune old backups after each
+  successful create — with the hard invariant that the newest valid
+  backup is never deleted, since a retention rule that can remove the
+  last restore point is a data-loss feature, not a convenience.
+- **Interrupted-upgrade detection (REL-023)**: an upgrade that started
+  but never finished (power loss, Ctrl-C) is surfaced by doctor as
+  `upgrade.interrupted` with the exact recovery command — the rollback
+  receipt already carried the evidence, nothing surfaced it.
+- **Doctor credential coverage (REL-004/028)**: the secrets check now
+  covers every gated credential (USER_UI_PASSWORD, TTYD_PASSWD,
+  LANDING_PASSWORD besides VNC_PASSWORD) and survives non-string
+  config values instead of crashing on exactly the broken input it
+  exists to report — both found by the new doctor matrix tests.
 - **Backup integrity hardening (REL-009)**: per-file sha256 checksums
   in the backup manifest (format v2) with deep-verify detection of
   missing/corrupted/unexpected members, plus a precise pre-restore
@@ -243,6 +257,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of a share preview. Ask the operator for a fresh link.
 
 ### Fixed
+- **P0 — backups with explicit output paths were unrestorable**:
+  `create_backup` encrypts whenever BACKUP_PASSWORD is set but never
+  reconciled the filename with the actual format — and the extension
+  is how verify/restore decide whether to decrypt. Encrypted archives
+  wearing plaintext names failed every restore attempt ('invalid
+  header'). The canonical extension is now enforced and the written
+  path returned. Found by the REL-021 upgrade drill harness.
 - **ephemeral_rfb e2e flake — definitive root cause**: the raw
   WebSocket test client discarded any bytes coalesced after the HTTP
   upgrade response terminator; under CPU starvation the RFB banner
