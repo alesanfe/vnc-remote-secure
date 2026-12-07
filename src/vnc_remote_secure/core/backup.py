@@ -21,6 +21,7 @@ import contextlib
 import hashlib
 import logging
 import os
+import secrets
 import shutil
 import tarfile
 import time
@@ -471,7 +472,11 @@ def create_backup(output: str | None = None) -> str:
     if output is None:
         timestamp = time.strftime("%Y%m%d_%H%M%S")
         ext = ".enc.tar.zst" if _get_backup_key() else ".tar.zst"
-        output = os.path.join(_backup_dir(), f"backup_{timestamp}{ext}")
+        # Second-resolution timestamps collide for concurrent invocations —
+        # the entropy suffix keeps simultaneous backups distinct (RC-003).
+        output = os.path.join(
+            _backup_dir(), f"backup_{timestamp}_{secrets.token_hex(3)}{ext}"
+        )
     else:
         output = _canonical_backup_path(output, bool(_get_backup_key()))
     from vnc_remote_secure.core.test_isolation import guard_write
@@ -496,9 +501,16 @@ def create_backup(output: str | None = None) -> str:
         "created": time.time(),
         "app_version": _app_ver,
     }
-    tmp_tar = output if not _get_backup_key() else output + ".tmp"
+    # Atomic publish (RC-003): final bytes are staged in a unique temp
+    # sibling and os.replace()d into place — a concurrent reader never
+    # sees a half-written backup, a host crash mid-write never leaves a
+    # corrupt file behind a valid-looking name, and simultaneous backups
+    # can never interleave bytes into the same file.
+    entropy = secrets.token_hex(4)
+    publish_tmp = output + f".tmp.{entropy}"
+    stage = output + f".stage.{entropy}" if _get_backup_key() else publish_tmp
     try:
-        _write_backup_tar(tmp_tar, paths, manifest, state)
+        _write_backup_tar(stage, paths, manifest, state)
     finally:
         # Snapshot temp files must not linger even when tarring fails.
         _cleanup_snapshots()
@@ -506,23 +518,28 @@ def create_backup(output: str | None = None) -> str:
     # Encrypt if BACKUP_PASSWORD is set.
     if _get_backup_key():
         try:
-            _encrypt_file(tmp_tar, output)
-            os.unlink(tmp_tar)
-            # The archive contains secrets even when encrypted —
-            # owner-only read like every other credential file.
-            with contextlib.suppress(OSError):
-                os.chmod(output, 0o600)
-            logger.info("Encrypted backup created: %s", output)
+            _encrypt_file(stage, publish_tmp)
         except Exception as e:
             # The operator asked for encryption by setting
             # BACKUP_PASSWORD — leaving a plaintext archive of secrets
             # behind would silently defeat that intent. Fail loudly
             # and remove the unencrypted intermediate instead.
-            with contextlib.suppress(OSError):
-                os.unlink(tmp_tar)
+            for leftover in (stage, publish_tmp):
+                with contextlib.suppress(OSError):
+                    os.unlink(leftover)
             raise RuntimeError(
                 "Backup encryption failed — no plaintext backup was " f"kept: {e}"
             ) from e
+        finally:
+            with contextlib.suppress(OSError):
+                os.unlink(stage)
+        # The archive contains secrets even when encrypted —
+        # owner-only read like every other credential file. chmod
+        # BEFORE the atomic publish: no window with loose permissions.
+        with contextlib.suppress(OSError):
+            os.chmod(publish_tmp, 0o600)
+        os.replace(publish_tmp, output)
+        logger.info("Encrypted backup created: %s", output)
     else:
         # Hardened profiles refuse plaintext archives of secrets: the
         # bundle carries .env, TLS private keys and the signing secret
@@ -538,7 +555,7 @@ def create_backup(output: str | None = None) -> str:
             "BACKUP_ALLOW_PLAINTEXT"
         ):
             with contextlib.suppress(OSError):
-                os.unlink(tmp_tar)
+                os.unlink(publish_tmp)
             raise RuntimeError(
                 f"Profile '{profile}' requires encrypted backups — "
                 "set BACKUP_PASSWORD, or explicitly opt out with "
@@ -550,9 +567,10 @@ def create_backup(output: str | None = None) -> str:
         )
         # Owner-only: the plaintext archive holds .env, SSL keys and
         # the auth signing secret — the default umask would leave it
-        # world-readable on Linux.
+        # world-readable on Linux. chmod before the atomic publish.
         with contextlib.suppress(OSError):
-            os.chmod(output, 0o600)
+            os.chmod(publish_tmp, 0o600)
+        os.replace(publish_tmp, output)
         logger.info("Backup created: %s", output)
     # Retention runs only after a successful create — a failed backup
     # must never prune the surviving restore points. Best-effort:
