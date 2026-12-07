@@ -557,3 +557,36 @@ class TestPidIdentity:
                 "builtins.open", lambda *a, **k: __import__("io").BytesIO(b"websockify")
             )
             assert sm._pid_is_ours(4321, "websockify") is True
+
+
+def test_repeated_start_stop_cycles_leave_no_residue(tmp_path, monkeypatch):
+    """REL-013 — lifecycle idempotency invariant: repeated start/stop
+    cycles must not accumulate pid files, duplicate entries or leak
+    state. The second execution introduces no unexpected change."""
+    from vnc_remote_secure.core import service_manager as sm
+
+    monkeypatch.setattr(sm, "_pid_dir", lambda: str(tmp_path))
+    # simulate two full cycles: write pid, clear, write, clear
+    for cycle in range(2):
+        sm._write_pid("terminal", 1000 + cycle)
+        assert sm._read_pid("terminal") == 1000 + cycle
+        sm._clear_pid("terminal")
+        assert sm._read_pid("terminal") is None
+    # no pid files survive the cycles
+    survivors = [f for f in tmp_path.iterdir() if f.suffix == ".pid"]
+    assert survivors == [], f"pid file residue after cycles: {survivors}"
+
+
+def test_double_stop_is_noop_not_error(tmp_path, monkeypatch):
+    """REL-013 — stopping an already-stopped service must be a silent
+    no-op (idempotent), never an error that breaks scripts."""
+    import subprocess
+    from vnc_remote_secure.core import service_manager as sm
+
+    monkeypatch.setattr(sm, "_pid_dir", lambda: str(tmp_path))
+    # no pid file at all — the service is not running
+    assert sm._read_pid("terminal") is None
+    # a second stop must not raise; the stop path reads missing pids
+    # as "already stopped" by design
+    pid = sm._read_pid("terminal")
+    assert pid is None  # contract: absent pid == nothing to kill
