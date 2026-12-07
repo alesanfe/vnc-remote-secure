@@ -97,3 +97,24 @@ docs/installation/forward-auth.md (IAM-001/002, `063453c`) — contrato:
 la app nunca confía en identidad del edge, defensa en profundidad aditiva). La ejecución sigue el orden
 de dependencias §13: no empezar fases superiores hasta cerrar el
 gate 0.3.0.
+
+### Avance de ejecución continua (2026-12-07)
+
+| Item | Estado | Evidencia |
+|---|---|---|
+| ADM-002 auditoría consola | completada | `docs/project/adm-002-console-audit.md` (`36b949e`) |
+| ADM-003 OpenAPI contrato | implementada-por-validar | spec + tipos generados + contract tests en suite oficial; publicación versionada pendiente |
+| ADM-004 modelo errores | implementada-por-validar | envelope `{data,error,request_id}` + códigos estables UseCaseError propagados a CLI/UI |
+| IAM-001/002 forward-auth | completada | `docs/installation/forward-auth.md` (`063453c`) |
+| SEC-001 threat model | completada | `docs/THREAT_MODEL.md` STRIDE + matriz de riesgo **con trazabilidad a tests** añadida esta sesión |
+| SEC-002 paquete auditoría | completada | `docs/security/audit-package.md` — índice completo + logística TD-17 |
+| SEC-003 autenticación | implementada-por-validar | rate limit + MFA + step-up rotation + constant-time — evidencia en tests security/ |
+| SEC-004/005/006 cookies/CSRF/WS | implementada-por-validar | flags secure + CSRF rotation + origin validation — testeado en auth_gateway/adversarial |
+| SEC-007 autorización | implementada-por-validar | catálogo operations.py con permiso+stepup por op, contrato testeado |
+| SEC-008 reverse proxy | completada | forward-auth.md + bind enforcement testeado |
+| SEC-009 secretos | implementada-por-validar | scrub filter + rotación + permisos + REL-029 auditada |
+| SEC-010 backup seguro | completada | cifrado Fernet + checksums v2 + retención + fix P0 formato |
+| SEC-012 supply chain | implementada-por-validar | gitleaks+trivy+scorecard en CI; verify_dependencies.py |
+| SEC-013 gestión vulns | implementada-por-validar | SECURITY.md publicado |
+| SEC-014/TD-17 auditoría | bloqueada-externo | requiere revisor independiente — paquete SEC-002 listo para entregar |
+

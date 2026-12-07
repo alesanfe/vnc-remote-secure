@@ -258,16 +258,20 @@ Risk is rated as the product of likelihood (L) and impact (I), each on a
 three-level scale (Low, Medium, High). The resulting risk level is
 classified as Low, Medium, High, or Critical.
 
-| Threat | Likelihood | Impact | Risk | Primary Controls |
-|--------|-----------|--------|------|------------------|
-| VNC/terminal credential theft | Medium | High | High | Strong password validation, TLS, bind localhost |
-| Brute force (VNC/terminal/UI) | Medium | High | High | Rate limiting, Fail2ban, constant-time comparison |
-| Session hijacking | Low | High | Medium | HttpOnly, SameSite, Secure, CSRF tokens |
-| Cross-Site WebSocket hijacking | Low | High | Medium | Origin header validation |
-| Secret leakage in logs | Medium | Critical | Critical | Redaction, Gitleaks, no secret logging |
-| Secret leakage in process list | Low | High | Medium | Secrets from env/files, not args |
-| VNC without encryption (misconfiguration) | Medium | Critical | Critical | `--ssl-only`, nginx TLS, documented guidance |
-| Health endpoint information disclosure | Low | Low | Low | Bind localhost, minimal response |
+Each mitigating control is linked to the test that verifies it — a
+control without a verifying test is a claim, not a control. Residual
+risk owner: the maintainer (single-maintainer project).
+
+| Threat | Likelihood | Impact | Risk | Primary Controls | Verifying test | Residual |
+|--------|-----------|--------|------|------------------|----------------|----------|
+| VNC/terminal credential theft | Medium | High | High | Strong password validation, TLS, bind localhost | `tests/security/test_property_validation.py` (weak-password rejection) | Medium — VNC DES protocol ceiling, documented |
+| Brute force (VNC/terminal/UI) | Medium | High | High | Rate limiting, Fail2ban, constant-time comparison | `tests/unit/security/test_rate_limit.py`, `test_adversarial.py` | Low-Medium |
+| Session hijacking | Low | High | Medium | HttpOnly, SameSite, Secure, CSRF tokens, rotation on privilege elevation | `tests/unit/security/test_auth_gateway.py`, `test_auth_integration.py` | Low |
+| Cross-Site WebSocket hijacking | Low | High | Medium | Origin header validation | `tests/unit/security/test_adversarial.py` (origin cases) | Low |
+| Secret leakage in logs | Medium | Critical | Critical | Redaction, Gitleaks, no secret logging | `tests/unit/core/test_logging.py` (scrub filter), static audit REL-029 | Low — regex-verified each release |
+| Secret leakage in process list | Low | High | Medium | Secrets from env/files, not args | `tests/security/test_permissions.py` / static audit | Low |
+| VNC without encryption (misconfiguration) | Medium | Critical | Critical | `--ssl-only`, nginx TLS, documented guidance | `tests/security/test_network_exposure.py` (bind enforcement) | Medium — operator can still override deliberately |
+| Health endpoint information disclosure | Low | Low | Low | Bind localhost, minimal response | `tests/security/test_network_exposure.py` | Low |
 | WebSocket connection exhaustion (DoS) | Medium | Medium | Medium | Connection limits (implemented, `security/websocket_registry.py`), bind localhost |
 | Privilege escalation via terminal | Low | Critical | High | Temp user isolation, systemd hardening, least privilege |
 | Temporary user persistence / misuse | Low | Critical | High | `KEEP_TEMP_USER=false`, cleanup on exit |
