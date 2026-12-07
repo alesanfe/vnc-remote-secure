@@ -89,7 +89,7 @@
 
 ## v0.4.0+ —ADM/DNS/IAM/DIST/SEC/OPS/OBS/DOC/UX/RC/GA
 
-Estado global: **por verificar** salvo lo ya solapado con trabajo
+Estado global: ADM-002 auditada (`docs/project/adm-002-console-audit.md` — consola madura, gaps de consolidación documentados). Resto por verificar salvo lo ya solapado con trabajo
 previo (catálogo de operaciones `engine/domain/operations.py` +
 matriz de paridad `tools/parity_matrix.py` cubren gran parte de
 ADM-014/015; forward-auth documentado formalmente en
