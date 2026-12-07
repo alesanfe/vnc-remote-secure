@@ -142,3 +142,51 @@ gate 0.3.0.
 | ADM-007 política API | completada | `docs/policies/api-versioning.md` |
 | ADM-008 política CLI | completada | `docs/policies/cli-compatibility.md` + gap real corregido (prompts non-TTY) |
 
+
+### Avance de ejecución continua — sesión 2 (2026-12-07 tarde)
+
+| Item | Estado | Evidencia |
+|---|---|---|
+| QA-001 coverage ramp | completada | floors fusionados en `tools/coverage_floors.py` canónico (CI-wired, TD-13): backup/upgrader/config_migration añadidos tras medir baseline; config_migration 0%→88% con 13 tests nuevos (exact-key anti-corrupción pineada). **Corrección honesta**: coverage_gate.py duplicado eliminado — el tool ya existía |
+| QA-002 métricas DORA | implementada-por-validar | `tools/dora_metrics.py` ya computaba desde git; metodología+anti-gaming documentada en docs/project/dora-metrics.md |
+| **Harness false-green (P0 proceso)** | completada | runner nunca más cuenta skip-por-runner como verde: resolución venv→PATH→VRS_TEST_PYTHON, NOTRUN contado y falla el gate. Primera corrida honesta: 169/170 — cazó drift real de plugins oculto hasta entonces |
+| HARD-001 privilegios mínimos | completada | auditoría en docs/architecture/systemd-hardening.md + delta de deployment documentado |
+| HARD-002 hardening systemd | implementada-por-validar | 8 directivas seguras aplicadas; **finding H-1**: NoNewPrivileges incompatible con aislamiento desktop vía sudo — documentado con dirección multi-unit; SystemCallFilter/PrivateDevices diferidos a drill de host |
+| HARD-003 límites recursos | implementada-por-validar | MemoryMax/TasksMax/NOFILE desde baseline medido real (262MB/249tasks ×3 headroom) — no inventados |
+| HARD-004 privacidad | completada | docs/security/privacy-inventory.md — sin telemetría externa verificado, inventario datos+retención+eliminación |
+| FREEZE-001 contratos congelados | completada | docs/project/frozen-contracts.md — cada superficie clasificada versioned/stable-implicit/gap con enforcement |
+| FREEZE-002 formatos versionados | implementada-por-validar | shared-state: PRAGMA user_version + forward-compat refusal + migrator registry (5 tests); exit codes CLI contrato congelado + pins; backup/vrsrec ya versionados |
+| TEST-003 fixtures versionadas | aceptada-como-riesgo | inherentemente parcial: cada formato tiene UNA generación — fixtures multi-versión requieren que exista v2; golden coverage vía tests de formato |
+| TEST-004 fuzzing | implementada-por-validar | tests/security/test_parser_fuzz.py — **cazó 2 bugs reales**: ZstdError escape en verify_backup (fix: BackupFormatError normalizado en capa decompress) + _parse_header non-dict JSON |
+| TEST-005 mutation testing | completada | ya existía en CI: mutmut sobre token_signing |
+| RC-003 concurrencia | implementada-por-validar | backup atomic publish (stage único+os.replace+entropy en nombres) — colisión mismo-segundo e interleaving eliminados; tests: backups simultáneos válidos, sin litter, exactly-one-winner claim |
+| RC-004 performance baseline | implementada-por-validar | baseline medido en Pi real (boot 43.8s, API ~3ms, fleet 110MB); protocolo completo como drill |
+| RC-001/002/005/006/007/008 | pendiente | upgrade matrix multi-versión, e2e matrix, soak 24-72h, chaos, bug bar, RC — requieren versiones previas publicadas y ventanas |
+| CI-001..004 | implementada-por-validar | pipelines existentes verificados: diff-cover 95% PR, per-risk floors, mutation testing, clean-install matrix, release con tag firmado, gitleaks/scorecard/dependency-review |
+| DOC-001 sitio documentación | pendiente | mkdocs/CI-publishing infra — diferible honestamente; las guías existen en repo navegable |
+| DOC-002 instalación | completada | docs/installation/guide.md — decisiones ordenadas, comandos verificados contra CLI real |
+| DOC-003 administración | completada | docs/user-guide/administration.md — operadores/sesiones/backup/restore/update/certs/retención/emergencia |
+| DOC-004 seguridad | completada | docs/security/guide.md — capa operativa sobre threat model |
+| DOC-005 troubleshooting | completada | docs/user-guide/troubleshooting-by-symptom.md — por síntoma con estructura exigida (diagnóstico/esperado/segura/destructiva-marcada/escalado) |
+| DOC-006 desarrollo | completada | docs/developer/guide.md — mapa contributor con recetas add-a-thing |
+| UX-001 primer acceso | pendiente | **el gap real restante**: no existe wizard de setup — dimensionado como el trabajo UI mayor para gate v0.8 |
+| UX-002..005 | implementada-por-validar | evidencia en docs/project/ux-a11y-audit.md — job system, session handling, terminal reconnection |
+| A11Y-001 | implementada-por-validar | axe-core sweep automatizado en todas las superficies admin; pase manual lector pantalla pendiente RC |
+| §14 evidence layout | completada | docs/evidence/v0.3.0/test-summary.md — postmortem harness + inventario defectos del ciclo |
+
+### Defectos reales cazados en esta sesión (registro)
+
+1. **Harness false-green**: skips contaban como PASS — potencialmente meses de corridas sin ejecutar tests Python. Validación: primera corrida honesta cazó inmediatamente un drift real.
+2. **ZstdError escape** en verify_backup — backup corrupto crasheaba verify (fuzzing dirigido).
+3. **_parse_header non-dict**: JSON escalar válido violaba contrato de tipo (hypothesis).
+4. **Race backups concurrentes**: colisión nombres mismo-segundo + publish no atómico (RC-003).
+5. **config_migration 0% cobertura** — módulo compartido CLI/API sin tests directos (QA-001).
+6. **Plugin registry drift** — dns_updater nunca pineado en contrato attack-surface.
+7. **H-1 arquitectónico**: NoNewPrivileges × sudo isolation incompatibles (HARD-002).
+
+### Lo que queda para 1.0.0 (honesto)
+
+- **UX-001** setup wizard — único trabajo de implementación grande restante
+- **RC-001..008**: upgrade matrix/soak/chaos/bug-bar — necesitan versiones publicadas y ventanas de mantenimiento
+- **FREEZE-003** backup compat multi-versión — testeable cuando exista v0.4+
+- **Bloqueados externos**: auditoría independiente, drills host físicos, tags firmados (decisión propietario), DOC-001 site infra
