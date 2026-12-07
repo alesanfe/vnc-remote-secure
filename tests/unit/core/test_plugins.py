@@ -16,7 +16,7 @@ from vnc_remote_secure.core.plugins import (  # noqa: E402
 class TestRegistry:
     def test_declared_plugins(self):
         names = [p.name for p in iter_plugins()]
-        assert names == ["health", "user_ui", "audio", "gamepad", "nginx"]
+        assert names == ["health", "user_ui", "audio", "gamepad", "nginx", "dns_updater"]
 
     def test_every_plugin_declares_a_config_key(self):
         for p in iter_plugins():

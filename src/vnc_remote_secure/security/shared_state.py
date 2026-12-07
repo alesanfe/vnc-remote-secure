@@ -255,6 +255,26 @@ class MemoryBackend(StateBackend):
             self._store.clear()
 
 
+# FREEZE-002 — shared-state schema versioning. The schema generation
+# lives in SQLite's own ``PRAGMA user_version`` slot: databases created
+# before versioning existed read back as 0, the inaugural schema (the
+# ``state`` table) is generation 1. A database NEWER than this build
+# is refused loudly — running old code against a newer schema corrupts
+# data silently, which is exactly what the freeze contract forbids.
+_SCHEMA_VERSION = 1
+
+# Migration registry: target generation -> callable(conn) upgrading
+# from target-1. Empty so far — generation 1 is the inaugural schema,
+# so reaching it from a pre-versioning database only stamps the slot.
+# Future schema changes append here; each migrator must be idempotent
+# because several service processes may open the same database at once.
+_MIGRATIONS: dict = {}
+
+
+class SharedStateSchemaError(Exception):
+    """The shared-state database is newer than this build understands."""
+
+
 class SQLiteBackend(StateBackend):
     """SQLite-backed shared state (multi-process, single host).
 
@@ -301,6 +321,7 @@ class SQLiteBackend(StateBackend):
         except Exception:  # noqa: BLE001
             with contextlib.suppress(OSError):
                 os.chmod(db_path, 0o600)
+        self._check_schema_version()
         self._conn.execute(
             "CREATE TABLE IF NOT EXISTS state ("
             "  namespace TEXT NOT NULL,"
@@ -311,6 +332,39 @@ class SQLiteBackend(StateBackend):
             ")"
         )
         self._conn.execute("CREATE INDEX IF NOT EXISTS idx_state_ns ON state(namespace)")
+        self._migrate_schema()
+
+    def _check_schema_version(self):
+        """Refuse databases newer than this build (FREEZE-002).
+
+        Forward-compatibility is impossible to promise: a future
+        schema may reorganise the very table this build writes to.
+        Better a loud refusal at startup than silent corruption.
+        """
+        version = self._conn.execute("PRAGMA user_version").fetchone()[0]
+        if version > _SCHEMA_VERSION:
+            raise SharedStateSchemaError(
+                f"shared-state schema v{version} is newer than this build "
+                f"supports (v{_SCHEMA_VERSION}) — upgrade vnc-remote-secure "
+                f"or restore the database from a backup of the same generation"
+            )
+
+    def _migrate_schema(self):
+        """Bring the database to the current schema generation.
+
+        Pre-versioning databases (user_version=0) jump straight to the
+        inaugural generation — the ``state`` table IS that schema, so
+        the step only stamps the slot. Idempotent by construction:
+        concurrent service processes may all run this at startup.
+        """
+        version = self._conn.execute("PRAGMA user_version").fetchone()[0]
+        while version < _SCHEMA_VERSION:
+            target = version + 1
+            migrator = _MIGRATIONS.get(target)
+            if migrator is not None:
+                migrator(self._conn)
+            self._conn.execute(f"PRAGMA user_version={target}")
+            version = target
 
     # In-process op statistics. NOT emitted through the metric
     # counters — those write into this very database and would
