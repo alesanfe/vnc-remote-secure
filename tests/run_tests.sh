@@ -40,8 +40,53 @@ LEVELS=(static unit integration e2e security powershell windows)
 
 total_passed=0
 total_failed=0
+total_notrun=0
 total_suites=0
 declare -A level_results
+
+# --- Python runner resolution (false-green fix) ---
+# A suite that never executes is NOT a pass. The runner is resolved
+# once, preferring repo-local venvs over whatever happens to be on
+# PATH — CI uses .venv, local dev uses .venv-test; both are ignored
+# when they lack pytest.
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+PYTEST_CMD=""
+RUNNER_MISSING_RC=42
+
+_venv_python() {
+    local cand
+    for cand in "$REPO_ROOT/.venv-test/bin/python" "$REPO_ROOT/.venv/bin/python"; do
+        if [ -x "$cand" ] && "$cand" -m pytest --version &>/dev/null; then
+            echo "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+resolve_pytest_cmd() {
+    if [ -n "$PYTEST_CMD" ]; then
+        return 0
+    fi
+    if [ -n "$VRS_TEST_PYTHON" ] && "$VRS_TEST_PYTHON" -m pytest --version &>/dev/null; then
+        PYTEST_CMD="$VRS_TEST_PYTHON -m pytest"
+        return 0
+    fi
+    local vp
+    if vp=$(_venv_python); then
+        PYTEST_CMD="$vp -m pytest"
+        return 0
+    fi
+    if command -v pytest &>/dev/null; then
+        PYTEST_CMD="pytest"
+        return 0
+    fi
+    if command -v python3 &>/dev/null && python3 -m pytest --version &>/dev/null; then
+        PYTEST_CMD="python3 -m pytest"
+        return 0
+    fi
+    return 1
+}
 
 show_help() {
     echo -e "${BLUE}========================================${NC}"
@@ -173,15 +218,13 @@ run_test_file() {
         # to Windows format via wslpath.
         # pytest exit 5 = "no tests ran" — p.ej. un módulo que se salta
         # entero por diseño (SOAK_SECONDS opt-in). Eso no es un fallo.
-        if command -v pytest &>/dev/null; then
-            pytest "$test_path" -q; local rc=$?
+        if resolve_pytest_cmd; then
+            $PYTEST_CMD "$test_path" -q; local rc=$?
             if [ $rc -eq 5 ]; then
                 echo -e "${YELLOW}[SKIP] nada que ejecutar en $test_path (todo skipped)${NC}"
                 return 0
             fi
             return $rc
-        elif command -v python3 &>/dev/null && python3 -m pytest --version &>/dev/null; then
-            python3 -m pytest "$test_path" -q
         elif command -v python.exe &>/dev/null; then
             local win_path="$test_path"
             local win_pythonpath="src"
@@ -199,8 +242,8 @@ run_test_file() {
             fi
             PYTHONPATH="$win_pythonpath" py.exe -3 -m pytest "$win_path" -q
         else
-            echo -e "${YELLOW}[SKIP] pytest not installed, skipping $test_path${NC}"
-            return 0
+            echo -e "${RED}[NOTRUN] no pytest runner found, $test_path did NOT execute${NC}"
+            return $RUNNER_MISSING_RC
         fi
     elif [[ "$ext" == "ps1" ]]; then
         # Git Bash emite rutas POSIX (/c/...) que PowerShell interpreta
@@ -266,9 +309,13 @@ for test_path in "${test_files[@]}"; do
     echo -e "${BLUE}Running: $rel${NC}"
     echo ""
 
-    if run_test_file "$test_path"; then
+    run_test_file "$test_path"; rc=$?
+    if [ $rc -eq 0 ]; then
         echo -e "${GREEN}PASS: $rel${NC}"
         total_passed=$((total_passed + 1))
+    elif [ $rc -eq $RUNNER_MISSING_RC ]; then
+        echo -e "${RED}NOTRUN: $rel (pytest runner missing — suite did not execute)${NC}"
+        total_notrun=$((total_notrun + 1))
     else
         echo -e "${RED}FAIL: $rel${NC}"
         total_failed=$((total_failed + 1))
@@ -284,13 +331,21 @@ done
 echo -e "${BLUE}========================================${NC}"
 echo -e "${BLUE}  Summary${NC}"
 echo -e "${BLUE}========================================${NC}"
-echo -e "Total suites: $total_suites | ${GREEN}Passed: $total_passed${NC} | ${RED}Failed: $total_failed${NC}"
+echo -e "Total suites: $total_suites | ${GREEN}Passed: $total_passed${NC} | ${RED}Failed: $total_failed${NC} | ${RED}Not run: $total_notrun${NC}"
 echo ""
 
-if [ $total_failed -eq 0 ]; then
+if [ "$total_notrun" -gt 0 ]; then
+    echo -e "${RED}WARNING: $total_notrun Python suite(s) did NOT execute — no pytest runner found.${NC}"
+    echo -e "${RED}A suite that never runs is not a pass. Install the dev environment:${NC}"
+    echo -e "  python3 -m venv .venv-test && .venv-test/bin/pip install -e ".[dev]""
+    echo -e "or set VRS_TEST_PYTHON, or bypass explicitly with VRS_ALLOW_MISSING_PYTEST=1."
+    echo ""
+fi
+
+if [ $total_failed -eq 0 ] && { [ "$total_notrun" -eq 0 ] || [ -n "$VRS_ALLOW_MISSING_PYTEST" ]; }; then
     echo -e "${GREEN}All test suites passed!${NC}"
     exit 0
 else
-    echo -e "${RED}Some test suites failed.${NC}"
+    echo -e "${RED}Some test suites failed or did not run.${NC}"
     exit 1
 fi

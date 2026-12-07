@@ -44,14 +44,32 @@ WatchdogSec=120
 # Run as the dedicated service user (created by packaging/linux/install.sh).
 User=vnc-remote
 Group=vnc-remote
-# Hardening
+# Hardening — per-directive evaluation and exceptions:
+# docs/architecture/systemd-hardening.md (HARD-002). Notably absent:
+# RestrictSUIDSGID and any override of NoNewPrivileges interact with
+# the sudo-mediated desktop isolation — read finding H-1 first.
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+LockPersonality=true
+RestrictNamespaces=true
+MemoryDenyWriteExecute=true
 ReadWritePaths=/var/lib/vnc-remote-secure /var/log/vnc-remote-secure /run/vnc-remote-secure
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 AmbientCapabilities=CAP_NET_BIND_SERVICE
+# HARD-003 — resource limits as leak tripwires, sized from the
+# measured production baseline (262MB/249 tasks) with ~3x headroom;
+# rationale in docs/architecture/systemd-hardening.md. A tripping
+# limit means measure first, then adjust — never silently raise.
+MemoryMax=1G
+TasksMax=512
+LimitNOFILE=1024
 
 [Install]
 WantedBy=multi-user.target
