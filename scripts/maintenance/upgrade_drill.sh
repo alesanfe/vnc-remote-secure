@@ -115,6 +115,66 @@ else
     step "rollback receipt write/read round trip" FAIL
 fi
 
+# -- 6. full pip upgrade drill in isolated venvs (--full only) ----------------
+# Builds a wheel of the BASELINE ref, installs it into a scratch venv,
+# then performs the upgrade path with the CURRENT tree's wheel —
+# exercising exactly what 'vnc-remote upgrade' does, minus touching the
+# production install. Expensive (two wheel builds); opt-in via --full.
+if [ "${2:-}" = "--full" ] || [ "${1:-}" = "--full" ]; then
+    if [ -n "$BASELINE_REF" ] && [ -d "$DRILL_DIR/baseline" ]; then
+        BW="$DRILL_DIR/wheels-base"; CW="$DRILL_DIR/wheels-cur"
+        mkdir -p "$BW" "$CW"
+        if (cd "$DRILL_DIR/baseline" && python3 -m pip wheel . --no-deps -w "$BW" >/dev/null 2>&1); then
+            step "baseline wheel built" PASS
+        else
+            step "baseline wheel built" "FAIL (pip wheel baseline)"
+        fi
+        if (cd "$REPO" && python3 -m pip wheel . --no-deps -w "$CW" >/dev/null 2>&1); then
+            step "current wheel built" PASS
+        else
+            step "current wheel built" "FAIL (pip wheel current)"
+        fi
+        BASE_WHL=$(ls "$BW"/*.whl 2>/dev/null | head -1 || true)
+        CUR_WHL=$(ls "$CW"/*.whl 2>/dev/null | head -1 || true)
+        VENV="$DRILL_DIR/venv"
+        if [ -n "$BASE_WHL" ] && python3 -m venv "$VENV" >/dev/null 2>&1 \
+           && "$VENV/bin/pip" install -q "$BASE_WHL" >/dev/null 2>&1; then
+            step "baseline installed in scratch venv" PASS
+            # the upgrade itself: install current wheel over baseline
+            if [ -n "$CUR_WHL" ] && "$VENV/bin/pip" install -q --upgrade "$CUR_WHL" >/dev/null 2>&1; then
+                step "upgrade install over baseline" PASS
+                # postchecks: cli importable, version advanced
+                UP_VER=$("$VENV/bin/python" -c "import vnc_remote_secure; print(vnc_remote_secure.__version__)" 2>/dev/null || echo missing)
+                if [ "$UP_VER" != "missing" ] && [ "$UP_VER" != "0.2.0" ]; then
+                    step "post-upgrade import + version check" PASS
+                else
+                    step "post-upgrade import + version check" "FAIL (version=$UP_VER)"
+                fi
+                # REL-022 — rollback drill: reinstall the baseline wheel
+                # over the upgraded venv (the mechanical core of
+                # 'vnc-remote upgrade --rollback') and confirm the
+                # version returns to the baseline exactly.
+                if [ -n "$BASE_WHL" ] && "$VENV/bin/pip" install -q --force-reinstall --no-deps "$BASE_WHL" >/dev/null 2>&1; then
+                    RB_VER=$("$VENV/bin/python" -c "import vnc_remote_secure; print(vnc_remote_secure.__version__)" 2>/dev/null || echo missing)
+                    if [ "$RB_VER" = "0.2.0" ]; then
+                        step "rollback returns to baseline version" PASS
+                    else
+                        step "rollback returns to baseline version" "FAIL (version=$RB_VER)"
+                    fi
+                else
+                    step "rollback returns to baseline version" FAIL
+                fi
+            else
+                step "upgrade install over baseline" FAIL
+            fi
+        else
+            step "baseline installed in scratch venv" "FAIL (venv/pip)"
+        fi
+    else
+        step "full pip drill" "SKIP (no baseline ref)"
+    fi
+fi
+
 # -- summary ------------------------------------------------------------------
 fails=$(printf '%s\n' "${REPORT[@]}" | grep -c '|FAIL' || true)
 skips=$(printf '%s\n' "${REPORT[@]}" | grep -c '|SKIP' || true)
