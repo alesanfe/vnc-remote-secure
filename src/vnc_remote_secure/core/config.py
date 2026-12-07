@@ -934,6 +934,18 @@ def _get_optional_features_config():
         # DuckDNS update interval (seconds). .env.example documents this in
         # minutes for readability; we multiply by 60 to honour that contract.
         "duckdns_update_interval": _safe_int("DUCKDNS_UPDATE_INTERVAL", 5, 1) * 60,
+        # DNS updater plugin gate (ADM-005): explicit flag wins; absent
+        # that, the updater runs when update-capable provider
+        # credentials exist — manual/self-signed deployments get no
+        # pointless outbound loop. This derivation is what makes the
+        # pre-abstraction DuckDNS installs migrate without a config edit.
+        "dns_updater_enabled": env_flag(
+            "DNS_UPDATER_ENABLED",
+            "true"
+            if (os.environ.get("DUCKDNS_TOKEN") or os.environ.get("CF_API_TOKEN"))
+            else "false",
+        ),
+        "dns_provider": os.environ.get("DNS_PROVIDER", ""),
         # Discord notifications (optional)
         "discord_enabled": env_flag("DISCORD_ENABLED", "false"),
         "discord_webhook_url": os.environ.get("DISCORD_WEBHOOK_URL", ""),

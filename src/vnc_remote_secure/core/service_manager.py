@@ -408,6 +408,11 @@ def _start_service(service: str, config: dict) -> int | None:
         return _start_python_service("vnc_remote_secure.services.gamepad", "gamepad", port=port)
     if service == "nginx":
         return _start_nginx(config)
+    if service == "dns_updater":
+        # no port — the updater is a pure outbound loop, nothing to bind
+        return _start_python_service(
+            "vnc_remote_secure.services.dns_updater", "dns_updater", port=None
+        )
     logger.warning("Unknown service: %s", service)
     return None
 

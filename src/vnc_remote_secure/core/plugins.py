@@ -60,6 +60,12 @@ _PLUGINS: tuple[OptionalPlugin, ...] = (
     OptionalPlugin(
         "nginx", "nginx_enabled", None, "Reverse proxy + TLS terminator", linux_only=True
     ),
+    OptionalPlugin(
+        "dns_updater",
+        "dns_updater_enabled",
+        None,
+        "Dynamic-DNS record updater (duckdns/cloudflare/manual)",
+    ),
 )
 
 
