@@ -1,0 +1,815 @@
+{
+  "cli_surface": {
+    "backup": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--list",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "config": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "deploy": [
+      "--dry-run",
+      "--files",
+      "--help",
+      "--include-binaries",
+      "--json",
+      "--nginx-config",
+      "--quiet",
+      "--services",
+      "--since-ref",
+      "--verbose",
+      "-h"
+    ],
+    "desktop": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "doctor": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "help": [
+      "--help",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "install": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "maintenance": [
+      "--help",
+      "-h"
+    ],
+    "operator": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "power": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "recording": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "restart": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--no-ssl",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "restore": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "secrets": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "security": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "service": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--run",
+      "--verbose",
+      "-h"
+    ],
+    "session": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "start": [
+      "--dry-run",
+      "--foreground",
+      "--help",
+      "--json",
+      "--no-ssl",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "status": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "stop": [
+      "--dry-run",
+      "--force",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "system-user": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "uninstall": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--keep-data",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "upgrade": [
+      "--check",
+      "--dry-run",
+      "--from",
+      "--help",
+      "--json",
+      "--quiet",
+      "--rollback",
+      "--verbose",
+      "--yes",
+      "-h"
+    ],
+    "verify": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ],
+    "version": [
+      "--dry-run",
+      "--help",
+      "--json",
+      "--quiet",
+      "--verbose",
+      "-h"
+    ]
+  },
+  "env_vars": {
+    "ALERTS_ENABLED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "ALERT_EMAIL_FROM": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "ALERT_EMAIL_TO": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "ALERT_SMTP_PASS": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "ALERT_SMTP_SERVER": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "ALERT_SMTP_TLS": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "ALERT_SMTP_USER": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "ALERT_WEBHOOK_ALLOW_HTTP": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "ALERT_WEBHOOK_ALLOW_PRIVATE": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "ALERT_WEBHOOK_SECRET": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "ALERT_WEBHOOK_URL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "ALLOWED_LAN_IPS": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "ALLOWED_ORIGINS": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "AUDIO_BACKEND_PROTOCOL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "AUDIO_BITRATE": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "AUDIO_DEVICE": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "AUDIO_STREAM_ENABLED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "AUDIO_STREAM_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "AUDIO_STREAM_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "AUDIT_AUTH_TOKEN": {
+      "sensitive": true,
+      "type": "string"
+    },
+    "AUDIT_EXPORT_WEBHOOK": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "AUDIT_LOG_FILE": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "AUDIT_LOG_MAX_BYTES": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "AUDIT_MIRROR_FILE": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "AUDIT_STRICT": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "AUDIT_SYSLOG_FACILITY": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "AUDIT_SYSLOG_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "AUDIT_SYSLOG_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "AUDIT_SYSLOG_PROTO": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "AUTH_LOCKOUT_ESCALATION": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "AUTH_LOCKOUT_MAX_SECONDS": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "AUTH_LOCKOUT_SECONDS": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "AUTH_MAX_ATTEMPTS": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "AUTH_SECRET": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "AUTH_WINDOW_SECONDS": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "AUTO_RESTART": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "BACKEND_BIND_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "BACKUP_ALLOW_PLAINTEXT": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "BACKUP_KEEP_COUNT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "BACKUP_KEEP_DAYS": {
+      "sensitive": false,
+      "type": "number"
+    },
+    "BACKUP_PASSWORD": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "BIND_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "CSP_POLICY": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "DISABLE_SSL": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "DISCORD_ENABLED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "DISCORD_WEBHOOK_URL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "DUCKDNS_TOKEN": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "DUCKDNS_UPDATE_INTERVAL": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "DUCK_DOMAIN": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "EMAIL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "EPHEMERAL_REQUIRE_RESOURCE": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "FAIL2BAN_BANTIME": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "FAIL2BAN_ENABLED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "FAIL2BAN_FINDTIME": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "FAIL2BAN_MAX_RETRY": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "FLASK_SECRET_KEY": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "GAMEPAD_BACKEND_PROTOCOL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "GAMEPAD_ENABLED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "GAMEPAD_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "GAMEPAD_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "HEALTHCHECK_ENABLED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "HEALTHCHECK_INTERVAL": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "HEALTH_AUTH_TOKEN": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "HEALTH_BACKEND_PROTOCOL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "HEALTH_WEB_ENABLED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "HEALTH_WEB_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "HEALTH_WEB_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "HSTS_HEADER": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "KEEP_TEMP_USER": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "LANDING_BACKEND_PROTOCOL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "LANDING_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "LANDING_PASSWORD": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "LANDING_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "LOG_DIR": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "LOG_LEVEL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "MAINTENANCE_MODE": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "METRICS_AUTH_TOKEN": {
+      "sensitive": true,
+      "type": "string"
+    },
+    "MFA_REQUIRED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "NGINX_ENABLED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "NGINX_HTTPS_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "NGINX_HTTP_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "NOVNC_BACKEND_PROTOCOL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "NOVNC_DIR": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "NOVNC_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "NOVNC_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "NOVNC_WS_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "OP_SESSION_IP_BIND": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "PUBLIC_BIND_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "PYTHON": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "RECOVERY_CODES_HASHES": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "RESTORE_KEEP_SESSIONS": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "RFB_MAX_CLIPBOARD": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "SECURITY_PROFILE": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "SERVE_NOVNC_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "SESSION_COOKIE_NAME": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "SESSION_COOKIE_SECURE": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "SESSION_IDLE_TIMEOUT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "SESSION_MAX_LIFETIME": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "SESSION_SAMESITE": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "SHARED_STATE_BACKEND": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "SHARED_STATE_DB_PATH": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "SHARED_STATE_STRICT": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "SSL_CERT": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "SSL_CIPHERS": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "SSL_KEY": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TEMP_USER": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TEMP_USER_PASS": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TERMINAL_BASIC_AUTH": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "TERMINAL_COMMAND_ALLOWLIST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TERMINAL_IDLE_TIMEOUT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "TERMINAL_MAX_CONNECTIONS": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "TERMINAL_MSG_RATE": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "TERMINAL_WINDOWS_SANDBOX": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TERMINAL_WINDOWS_SANDBOX_DIRS": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TLS_ENABLED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "TOTP_SECRET": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TRUSTED_PROXY": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TRUSTED_PROXY_IPS": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TTYD_BACKEND_PROTOCOL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TTYD_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TTYD_PASSWD": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "TTYD_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "TTYD_USERNAME": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "ULTRAVNC_PATH": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "ULTRAVNC_URL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "USER_UI_ENABLED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "USER_UI_HOST": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "USER_UI_PASSWORD": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "USER_UI_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "USER_UI_USERNAME": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "VERBOSE": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "VNC_DEPTH": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "VNC_DISPLAY": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "VNC_GEOMETRY": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "VNC_HTTP_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "VNC_PASSWORD": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "VNC_PORT": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "VNC_REMOTE_PROFILE": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "WEBAUTHN_ENABLED": {
+      "sensitive": false,
+      "type": "boolean"
+    },
+    "WEBAUTHN_ORIGIN": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "WEBAUTHN_RP_ID": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "WEBAUTHN_RP_NAME": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "WEBAUTHN_USER_VERIFICATION": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "WEBTERM_SHELL": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "WEBTERM_USER": {
+      "sensitive": false,
+      "type": "string"
+    },
+    "WEB_MAX_CONTENT_LENGTH": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "WS_MAX_CONNECTIONS": {
+      "sensitive": false,
+      "type": "integer"
+    },
+    "WS_MAX_CONNECTIONS_PER_IP": {
+      "sensitive": false,
+      "type": "integer"
+    }
+  },
+  "format_versions": {
+    "backup": 1,
+    "shared_state": 1,
+    "vrsrec": "VRSREC01"
+  },
+  "freeze_generation": 1,
+  "openapi_sha256": "262bf29b7f181e5d34919189c8a622f1a091bfd0a75ef8e796b89da5b2dad154"
+}

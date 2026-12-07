@@ -161,9 +161,14 @@ tag firmado = decisión propietario).
 
 ## v0.9/RC y v1.0.0/GA
 
-RC-001..008 freeze contratos: implementada-por-validar parcial — inventario
-frozen-contracts.md completo, shared-state versionado implementado, exit codes
-congelados, backup/vrsrec ya versionados; snapshots de freeze para diff pendientes.
+RC-001/002/003/024 freeze contratos+diff: implementada-por-validar —
+`tools/freeze_snapshot.py` captura OpenAPI sha + superficie CLI (extraída de
+argparse, nunca a mano) + variables .env del schema + versiones de formatos;
+`check` falla con drift explícito. Detección verificada en ambos sentidos
+(tamper test + contratos actuales coinciden). Snapshot en docs/contracts/.
+RC-004..008 formatos: backup/vrsrec/shared-state versionados con validadores;
+audit chain con genesis anchor — fixtures históricos pendientes (imposibles
+hasta que existan versiones múltiples, honestamente).
 RC-009..030 y GA-001..015: **pendiente/bloqueada** — requieren releases
 publicadas, fixtures multi-versión (imposibles hasta que existan), Pi real en
 ventana, periodo de observación RC, decisiones go/no-go del propietario.
