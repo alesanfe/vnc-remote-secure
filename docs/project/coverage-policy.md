@@ -42,7 +42,10 @@ the gate spuriously (adding covered code can dilute percentages).
 ## Running the gate
 
 ```bash
-python -m pytest tests/unit tests/security \
-  --cov=src/vnc_remote_secure --cov-report=json:/tmp/cov.json -q
-python tools/coverage_gate.py /tmp/cov.json
+python -m pytest tests/unit tests/integration tests/e2e tests/security \
+  --cov=vnc_remote_secure --cov-branch --cov-report=xml:coverage.xml -q
+python tools/coverage_floors.py coverage.xml
 ```
+
+CI already runs exactly this on every push (`.github/workflows/ci.yml`
+per-risk floors step + global `--cov-fail-under` + diff-cover 95% on PRs).

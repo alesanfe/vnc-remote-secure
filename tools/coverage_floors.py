@@ -55,6 +55,13 @@ FLOORS = {
     "services/terminal.py": 0.59,
     "services/ws_adapter.py": 0.83,
     "backend/handlers/common.py": 0.93,
+    # QA-001 baseline 2026-12-07: backup 69%, upgrader 77% — floors sit
+    # ~4-5 points under measurement (dilution headroom, no slack).
+    # config_migration had NO direct tests until the baseline caught it;
+    # now pinned by test_config_migration (13 tests, 90%+).
+    "core/backup.py": 0.65,
+    "core/upgrader.py": 0.70,
+    "core/config_migration.py": 0.80,
 }
 
 
