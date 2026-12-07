@@ -117,4 +117,9 @@ gate 0.3.0.
 | SEC-012 supply chain | implementada-por-validar | gitleaks+trivy+scorecard en CI; verify_dependencies.py |
 | SEC-013 gestión vulns | implementada-por-validar | SECURITY.md publicado |
 | SEC-014/TD-17 auditoría | bloqueada-externo | requiere revisor independiente — paquete SEC-002 listo para entregar |
+| OPS-001 authelia failure | completada | `docs/runbook/authelia-failure.md` |
+| OPS-002 certificados | completada | `docs/runbook/certificates.md` |
+| OPS-003 VNC | completada | `docs/runbook/vnc-failure.md` — incluye precaución blacklist TigerVNC |
+| OPS-004 noVNC/terminal | completada | `docs/runbook/novnc-terminal-failure.md` |
+| OPS-005 disco lleno | completada | `docs/runbook/disk-full.md` — invariante nunca-borrar-último-backup |
 
