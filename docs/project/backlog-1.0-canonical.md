@@ -127,4 +127,14 @@ gate 0.3.0.
 | OBS-001 logging estructurado | implementada-por-validar | `_json_formatter` + scrub filter testeado |
 | OBS-002 métricas | implementada-por-validar | `monitoring/prometheus.py` export existente |
 | OBS-003 alertas | implementada-por-validar | `monitoring/alerts.py` Discord/webhook/SMTP; end-to-end pendiente validar en vivo |
+| PKG-001 .deb | implementada-por-validar | `build_deb.sh` — 45 wheels bundled, install offline validado en arm64; lintian/upgrade-test pendiente CI |
+| PKG-002 arquitecturas | completada | amd64+arm64 soportadas, **armhf excluida** (decisión documentada — plataforma no testeable no es reclamable) |
+| PKG-003 tarball reproducible | completada | **prueba positiva**: hashes idénticos en doble build limpio (SDE+setuptools68+gzip -n) |
+| PKG-004 GitHub Releases | implementada-por-validar | release.md exige set completo + firma + SBOM + attestation; ejecución en release real pendiente |
+| PKG-005 ansible | implementada-por-validar | rol idempotente + inventario ejemplo; molecule tests pendientes CI |
+| PKG-006 install desatendido | implementada-por-validar | step journal idempotente + recovery contract; sin prompts por diseño |
+| PKG-007 upgrade desatendido | implementada-por-validar | preflight disco + backup/verify/rollback existentes; checksum-verification del artefacto pendiente |
+| PKG-008 frontend reproducible | completada | **prueba positiva**: doble npm build → hash idéntico |
+| PKG-009 matriz compatibilidad | completada | `docs/installation/compatibility-matrix.md` |
+| PKG-010 install e2e | implementada-por-validar | `install_test.sh` **6/6 PASS** — offline install + CLI smoke + idempotencia |
 
