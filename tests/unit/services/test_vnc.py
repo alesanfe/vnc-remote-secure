@@ -171,7 +171,17 @@ def test_start_vnc_windows_missing_binary_raises(monkeypatch):
 
 def test_start_vnc_port_in_use_raises(monkeypatch):
     """start_vnc raises ServiceError when the VNC port is already taken."""
+    import subprocess as sp
+
     monkeypatch.setattr(vnc, "is_port_available", lambda port: False)
+
+    class _NoOwner:
+        stdout = ""
+
+    # Pin the owner probe: the real host's ss output must not decide
+    # which diagnostic branch a unit test exercises.
+    monkeypatch.setattr(sp, "run", lambda *a, **k: _NoOwner())
+    monkeypatch.setattr(vnc.os.path, "exists", lambda p: False)
     with pytest.raises(ServiceError, match="cannot claim display"):
         vnc.start_vnc(display=":1", password="secret")
 

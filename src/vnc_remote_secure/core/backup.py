@@ -408,6 +408,24 @@ def _cleanup_snapshots() -> None:
     _TMP_SNAPSHOTS.clear()
 
 
+def _canonical_backup_path(output: str, encrypted: bool) -> str:
+    """Reconcile the output filename with the ACTUAL archive format.
+
+    The extension is not cosmetic — it is part of the backup format
+    contract: verify/restore decide whether to decrypt from it. An
+    explicit output path like ``release-backup.tar.gz`` would otherwise
+    receive encrypted zstd content while wearing a plaintext-gzip name,
+    producing a backup no reader can open (the worst failure mode:
+    silent until restore day). The canonical suffix is therefore
+    enforced and the adjusted path returned to the caller.
+    """
+    for suffix in (".enc.tar.zst", ".enc.tar.gz", ".tar.zst", ".tar.gz", ".tar"):
+        if output.endswith(suffix):
+            output = output[: -len(suffix)]
+            break
+    return output + (".enc.tar.zst" if encrypted else ".tar.zst")
+
+
 def create_backup(output: str | None = None) -> str:
     """Create a tar.zst backup of configuration and certificates.
 
@@ -441,6 +459,8 @@ def create_backup(output: str | None = None) -> str:
         timestamp = time.strftime("%Y%m%d_%H%M%S")
         ext = ".enc.tar.zst" if _get_backup_key() else ".tar.zst"
         output = os.path.join(_backup_dir(), f"backup_{timestamp}{ext}")
+    else:
+        output = _canonical_backup_path(output, bool(_get_backup_key()))
     from vnc_remote_secure.core.test_isolation import guard_write
 
     guard_write(output, "backup create")
@@ -521,6 +541,15 @@ def create_backup(output: str | None = None) -> str:
         with contextlib.suppress(OSError):
             os.chmod(output, 0o600)
         logger.info("Backup created: %s", output)
+    # Retention runs only after a successful create — a failed backup
+    # must never prune the surviving restore points. Best-effort:
+    # pruning trouble must not fail the backup that just succeeded.
+    try:
+        report = prune_backups()
+        if report["deleted"]:
+            logger.info("Retention pruned %d old backup(s)", len(report["deleted"]))
+    except Exception as e:  # noqa: BLE001 - retention is best-effort
+        logger.warning("Backup retention pruning failed: %s", e)
     return output
 
 
@@ -966,6 +995,51 @@ def list_backups() -> list:
     ]
     backups.sort(key=os.path.getmtime, reverse=True)
     return backups
+
+
+def prune_backups(keep_count: int | None = None, keep_days: float | None = None) -> dict:
+    """Apply the backup retention policy (REL-020).
+
+    Deletes the oldest backups beyond ``keep_count`` and older than
+    ``keep_days`` — but NEVER the newest valid backup, even if the
+    policy says otherwise: a retention rule that can delete the last
+    restore point is a data-loss feature, not a convenience. Only
+    files matching the ``backup_*`` naming are candidates; pre-restore
+    snapshots and foreign files in the directory are never touched.
+
+    Defaults come from BACKUP_KEEP_COUNT (10) / BACKUP_KEEP_DAYS (30)
+    so unattended environments do not fill the disk. Returns a report
+    with deleted/kept paths for the audit log.
+    """
+    import time as _time
+
+    if keep_count is None:
+        keep_count = int(os.environ.get("BACKUP_KEEP_COUNT", "10"))
+    if keep_days is None:
+        keep_days = float(os.environ.get("BACKUP_KEEP_DAYS", "30"))
+    backups = list_backups()  # newest first
+    now = _time.time()
+    report = {"deleted": [], "kept": [], "policy": {"count": keep_count, "days": keep_days}}
+    if not backups:
+        return report
+    newest = backups[0]
+    for idx, path in enumerate(backups):
+        age_days = (now - os.path.getmtime(path)) / 86400
+        over_count = idx >= keep_count
+        over_age = keep_days >= 0 and age_days > keep_days
+        if (over_count or over_age) and path != newest:
+            try:
+                os.unlink(path)
+                report["deleted"].append(path)
+                logger.info("Retention: pruned old backup %s (age %.1fd)", path, age_days)
+                continue
+            except OSError as e:
+                logger.warning("Retention: could not prune %s: %s", path, e)
+        report["kept"].append(path)
+    # Safety invariant: never leave zero backups when we started with some.
+    if not report["kept"] and backups:
+        report["kept"].append(newest)
+    return report
 
 
 def _deep_check_tree(temp_dir: str) -> tuple[bool, dict]:
