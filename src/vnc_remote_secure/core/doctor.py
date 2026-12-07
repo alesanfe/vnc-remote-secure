@@ -158,23 +158,53 @@ def _check_secrets(checks, config):
     # must never report OK here.
     from vnc_remote_secure.core.constants import WEAK_PASSWORDS
 
-    vnc_pw = (config.get("vnc_password") or "").strip().lower()
-    if vnc_pw and vnc_pw not in {p.lower() for p in WEAK_PASSWORDS}:
-        _ok(
-            checks,
-            "secrets.vnc_password",
-            "Set and non-default",
-            key="secret_ok_nondefault",
-        )
-    else:
-        _fail(
-            checks,
-            "secrets.vnc_password",
-            "VNC_PASSWORD is empty or a known default",
-            key="vnc_password_fail",
-            hint="set a unique VNC_PASSWORD in .env (copy .env.example); "
-            "it must differ from every documented default",
-        )
+    # Every user-set credential the validation gate rejects weak
+    # values for must surface here — a partial report would tell the
+    # operator the install is sound while another service accepts a
+    # default password. Non-string values (a YAML-ish parser turning
+    # 12345678 into int) are themselves the defect: coerce for
+    # analysis instead of crashing the diagnostic tool on exactly the
+    # broken input it exists to report.
+    weak = {pw.lower() for pw in WEAK_PASSWORDS}
+    for key, env_name in (
+        ("vnc_password", "VNC_PASSWORD"),
+        ("user_ui_password", "USER_UI_PASSWORD"),
+        ("ttyd_passwd", "TTYD_PASSWD"),
+        ("landing_password", "LANDING_PASSWORD"),
+    ):
+        raw = config.get(key)
+        pw = str(raw or "").strip().lower()
+        if pw and pw not in weak:
+            _ok(
+                checks,
+                f"secrets.{key}",
+                "Set and non-default",
+                key="secret_ok_nondefault",
+            )
+        elif raw is None:
+            # Not every deployment enables every surface — an absent
+            # optional credential is not a failure, but the primary
+            # VNC password is mandatory.
+            if key == "vnc_password":
+                _fail(
+                    checks,
+                    f"secrets.{key}",
+                    f"{env_name} is empty or a known default",
+                    key="vnc_password_fail",
+                    hint=f"set a unique {env_name} in .env (copy .env.example); "
+                    "it must differ from every documented default",
+                )
+            else:
+                _skip(checks, f"secrets.{key}", f"{env_name} not configured")
+        else:
+            _fail(
+                checks,
+                f"secrets.{key}",
+                f"{env_name} is empty or a known default",
+                key="vnc_password_fail" if key == "vnc_password" else "weak_password_fail",
+                hint=f"set a unique {env_name} in .env; it must differ "
+                "from every documented default",
+            )
 
     # Flask secret key and auth secret are persisted to auth_secret.key
     # by _get_secret() when not set in the environment. Report as set
@@ -649,6 +679,37 @@ def _check_frontend(checks):
         hint="run 'npm run build' in frontend/ (needs Node) or install "
         "a release wheel, which ships the prebuilt bundle",
     )
+
+
+def _check_upgrade_interruption(checks):
+    """A started-but-unfinished upgrade leaves the install unknown.
+
+    REL-023: power loss or Ctrl-C mid-upgrade is exactly when the
+    operator most needs guidance — and exactly when nobody looks at
+    doctor until something breaks. Fail-closed would be wrong here
+    (the system may be fine), so it is a blocking-severity warning
+    with the recovery command.
+    """
+    try:
+        from vnc_remote_secure.core.upgrader import detect_interrupted_upgrade
+
+        state = detect_interrupted_upgrade()
+    except Exception as e:  # noqa: BLE001 - probe must not break doctor
+        _skip(checks, "upgrade.interrupted", f"probe unavailable: {e}")
+        return
+    if state:
+        _fail(
+            checks,
+            "upgrade.interrupted",
+            f"upgrade from {state.get('previous_version', '?')} started but never finished",
+            hint=(
+                "run 'vnc-remote upgrade --rollback' to return to the recorded "
+                "pre-upgrade state, or investigate first: the backup is at "
+                f"{state.get('backup', 'unknown')}"
+            ),
+        )
+    else:
+        _ok(checks, "upgrade.interrupted", "no interrupted upgrade detected")
 
 
 def _check_api_surface(checks):
@@ -1252,6 +1313,7 @@ def run_doctor(as_json: bool = False) -> dict:
     _check_dns(checks)
     _check_systemd(checks)
     _check_frontend(checks)
+    _check_upgrade_interruption(checks)
     _check_api_surface(checks)
     _check_secrets(checks, config)
     _check_ssl(checks, config)

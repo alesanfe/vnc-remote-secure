@@ -380,3 +380,68 @@ class TestNewCheckSurfaces:
 
         result = run_doctor(as_json=True)
         assert len(result["checks"]) >= 35
+
+
+class TestUpgradeInterruptionCheck:
+    def test_interrupted_upgrade_fails_with_recovery_hint(self, monkeypatch):
+        from vnc_remote_secure.core import doctor
+        from vnc_remote_secure.core import upgrader
+
+        monkeypatch.setattr(
+            upgrader, "detect_interrupted_upgrade",
+            lambda: {"previous_version": "0.2.0", "backup": "/tmp/b.tar.zst", "started": 1.0},
+        )
+        checks = []
+        doctor._check_upgrade_interruption(checks)
+        assert checks[0]["status"] == "fail"
+        assert "upgrade --rollback" in checks[0]["hint"]
+
+    def test_clean_state_ok(self, monkeypatch):
+        from vnc_remote_secure.core import doctor, upgrader
+
+        monkeypatch.setattr(upgrader, "detect_interrupted_upgrade", lambda: None)
+        checks = []
+        doctor._check_upgrade_interruption(checks)
+        assert checks[0]["status"] == "ok"
+
+
+class TestDoctorMatrix:
+    """REL-028 — doctor must report the truth across install states,
+    never crash, and never report healthy what is broken."""
+
+    def test_multiple_simultaneous_failures_all_surface(self):
+        """A broken install rarely fails in exactly one way — every
+        failure must surface, not just the first."""
+        from vnc_remote_secure.core.doctor import _check_secrets
+
+        checks = []
+        _check_secrets(checks, {
+            "vnc_password": "changeme",
+            "user_ui_password": "admin123",
+        })
+        fails = [c for c in checks if c["status"] == "fail"]
+        assert len(fails) >= 2, "each weak credential must surface separately"
+        for f in fails:
+            assert f.get("hint"), f"{f['name']} lacks remediation hint"
+            # hints must never contain the secret value itself
+            assert "changeme" not in f.get("hint", "") or "changeme" in f["message"]
+
+    def test_missing_config_keys_do_not_crash(self):
+        """Partial install: config keys absent — report, don't crash."""
+        from vnc_remote_secure.core.doctor import _check_secrets
+
+        checks = []
+        _check_secrets(checks, {})  # nothing configured at all
+        assert checks, "must report something for empty config"
+        assert all(c["status"] in ("ok", "warn", "fail", "skip") for c in checks)
+
+    def test_doctor_never_raises_on_garbage_config(self):
+        """Defective config of any shape must yield reports, not exceptions."""
+        from vnc_remote_secure.core.doctor import _check_secrets
+
+        for garbage in (None, {"vnc_password": None}, {"vnc_password": 12345}, {"vnc_password": ""}):
+            checks = []
+            try:
+                _check_secrets(checks, garbage or {})
+            except Exception as e:
+                raise AssertionError(f"doctor crashed on {garbage!r}: {e}")
