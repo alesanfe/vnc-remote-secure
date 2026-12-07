@@ -122,4 +122,9 @@ gate 0.3.0.
 | OPS-003 VNC | completada | `docs/runbook/vnc-failure.md` — incluye precaución blacklist TigerVNC |
 | OPS-004 noVNC/terminal | completada | `docs/runbook/novnc-terminal-failure.md` |
 | OPS-005 disco lleno | completada | `docs/runbook/disk-full.md` — invariante nunca-borrar-último-backup |
+| DR-001 SLO/RTO/RPO | completada | `docs/runbook/slo.md` existente — SLI/SLO con error budget |
+| DR-002..006 drills físicos | bloqueada-externo | requieren host limpio/ventana — harness automatizado existe para varios |
+| OBS-001 logging estructurado | implementada-por-validar | `_json_formatter` + scrub filter testeado |
+| OBS-002 métricas | implementada-por-validar | `monitoring/prometheus.py` export existente |
+| OBS-003 alertas | implementada-por-validar | `monitoring/alerts.py` Discord/webhook/SMTP; end-to-end pendiente validar en vivo |
 
