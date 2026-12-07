@@ -59,7 +59,7 @@
 | REL-012 restart vs reload | implementada-por-validar | nginx reload tras `nginx -t` con rollback; otros servicios restart |
 | REL-013 idempotencia lifecycle | implementada-por-validar | invariantes start/stop sin residuo + double-stop noop testeados; install-doble en host pendiente |
 | REL-014 fallos parciales deploy | implementada-por-validar | journal persistente para operaciones interrumpidas |
-| REL-015 permisos post-deploy | pendiente | validación de ownership/permisos tras deploy por automatizar |
+| REL-015 permisos post-deploy | completada | `1d31209` — validate_secret_files tras deploy real, findings en resultado estructurado + CLI, nunca rompe el deploy |
 
 ### Backup/restore/upgrade (REL-016..025) — foco actual
 
