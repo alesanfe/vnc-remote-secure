@@ -108,3 +108,53 @@ class TestRfbNotExposed:
         cmd = self._build_cmd(monkeypatch, nginx_enabled=True)
         assert "1280x720" in cmd
         assert "24" in [str(c) for c in cmd]
+
+
+class TestDisplayConflictDiagnostics:
+    """REL-004 — occupied display errors distinguish cause, not a
+    blanket 'already running' that sends operators hunting wrong."""
+
+    def test_foreign_process_message_is_actionable(self, monkeypatch):
+        import subprocess as sp
+        from vnc_remote_secure.services.vnc import _describe_display_conflict
+
+        class FakeProc:
+            stdout = 'LISTEN 0 100 *:5999 users:(("python3",pid=1,fd=3))'
+
+        monkeypatch.setattr(sp, "run", lambda *a, **k: FakeProc())
+        msg = _describe_display_conflict(":99", 5999 + 99)
+        assert "NON-Xvnc" in msg
+        assert "ss -ltnp" in msg  # operator gets the exact next command
+
+    def test_real_xvnc_message_points_to_stop(self, monkeypatch):
+        import subprocess as sp
+        from vnc_remote_secure.services.vnc import _describe_display_conflict
+
+        class FakeProc:
+            stdout = 'LISTEN 0 100 *:5999 users:(("Xvnc",pid=2,fd=3))'
+
+        monkeypatch.setattr(sp, "run", lambda *a, **k: FakeProc())
+        msg = _describe_display_conflict(":99", 5999 + 99)
+        assert "running Xvnc" in msg
+        assert "vnc-remote stop" in msg
+
+    def test_unknown_owner_mentions_lock_cleanup(self, monkeypatch, tmp_path):
+        import subprocess as sp
+        from vnc_remote_secure.services import vnc as vnc_mod
+
+        class FakeProc:
+            stdout = ""
+
+        monkeypatch.setattr(sp, "run", lambda *a, **k: FakeProc())
+        # Simulate crash residue: lock file exists, no live owner.
+        real_exists = vnc_mod.os.path.exists
+
+        def fake_exists(path):
+            if path == "/tmp/.X99-lock":
+                return True
+            return real_exists(path)
+
+        monkeypatch.setattr(vnc_mod.os.path, "exists", fake_exists)
+        msg = vnc_mod._describe_display_conflict(":99", 5999 + 99)
+        assert "crash residue" in msg
+        assert "/tmp/.X99-lock" in msg

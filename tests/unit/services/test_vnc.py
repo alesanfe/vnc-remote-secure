@@ -172,7 +172,7 @@ def test_start_vnc_windows_missing_binary_raises(monkeypatch):
 def test_start_vnc_port_in_use_raises(monkeypatch):
     """start_vnc raises ServiceError when the VNC port is already taken."""
     monkeypatch.setattr(vnc, "is_port_available", lambda port: False)
-    with pytest.raises(ServiceError, match="already running"):
+    with pytest.raises(ServiceError, match="cannot claim display"):
         vnc.start_vnc(display=":1", password="secret")
 
 

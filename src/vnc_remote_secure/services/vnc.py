@@ -10,6 +10,7 @@ The base VNC port is read from the ``VNC_PORT`` environment variable
 operator's configured port, not just the compile-time default.
 """
 
+import os
 import platform
 
 from vnc_remote_secure.core.constants import (
@@ -36,6 +37,65 @@ def _vnc_port(display):
     from vnc_remote_secure.core.portal import vnc_display_port
 
     return vnc_display_port(display)
+
+
+def _describe_display_conflict(display_str: str, port: int) -> str:
+    """Explain WHY a display cannot be claimed, as an actionable error.
+
+    REL-004: a raw 'already running' conflated three situations that
+    demand opposite operator actions:
+
+    * a live Xvnc genuinely serving the display — use another display
+      or stop it deliberately;
+    * a FOREIGN process squatting on the RFB port — Xvnc never bound,
+      so killing 'the vnc server' cannot fix anything;
+    * a stale X11 lock/socket with no live process — crash residue
+      that is safe to clean, not a running server.
+    """
+    import platform as _plat
+
+    owner = ""
+    if _plat.system() != "Windows":
+        try:
+            import subprocess as _sp
+
+            out = _sp.run(
+                ["ss", "-ltnp", f"sport = :{port}"],
+                capture_output=True, text=True, timeout=5,
+            ).stdout
+            if "Xvnc" in out or "Xtigervnc" in out:
+                owner = "xvnc"
+            elif out.strip():
+                owner = "foreign"
+        except (OSError, _sp.SubprocessError):
+            owner = ""
+    num = display_str.lstrip(":")
+    lock = f"/tmp/.X{num}-lock"
+    lock_state = ""
+    if _plat.system() != "Windows":
+        if os.path.exists(lock):
+            lock_state = (
+                f" X11 lock {lock} exists — if no Xvnc is running it is"
+                f" crash residue: remove it and the matching"
+                f" /tmp/.X11-unix/X{num} socket, then retry."
+            )
+    if owner == "xvnc":
+        return (
+            f"display {display_str} is genuinely served by a running Xvnc"
+            f" (port {port}). Use 'vnc-remote stop' to stop it deliberately"
+            f" or pick another display."
+        )
+    if owner == "foreign":
+        return (
+            f"port {port} is held by a NON-Xvnc process — no VNC server is"
+            f" actually running on {display_str}. Identify the squatter with"
+            f" 'ss -ltnp sport = :{port}' and free the port or move VNC to"
+            f" another display."
+        )
+    return (
+        f"cannot claim display {display_str} (port {port} occupied,"
+        f" owner unidentified).{lock_state or ' Check ss -ltnp for the owner.'}"
+    )
 
 
 def start_vnc(display=":1", geometry=DEFAULT_VNC_GEOMETRY, depth=DEFAULT_VNC_DEPTH, password=None):
@@ -65,7 +125,7 @@ def start_vnc(display=":1", geometry=DEFAULT_VNC_GEOMETRY, depth=DEFAULT_VNC_DEP
         port = _vnc_port(display_str)
 
     if not is_port_available(port):
-        raise ServiceError(f"VNC server already running on {display_str} (port {port})")
+        raise ServiceError(_describe_display_conflict(display_str, port))
 
     # VNC legacy DES auth uses only the first 8 bytes of the password.
     # Warn (but do not reject) when a longer password is supplied so the
