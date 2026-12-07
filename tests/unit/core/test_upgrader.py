@@ -1,5 +1,6 @@
 """Tests for core.upgrader — backup-first upgrade + rollback."""
 
+import json
 import os
 import sys
 
@@ -252,3 +253,61 @@ def test_version_key_ordering():
     assert upgrader._version_key("0.1.0") < upgrader._version_key("2.0.0")
     # Unparseable still comparable (fallback path) — never raises.
     assert upgrader._version_key("notaversion") is not None
+
+
+def test_interrupted_upgrade_detected(tmp_path, monkeypatch):
+    """REL-023 — started-but-unfinished upgrade must be detectable:
+    power loss mid-upgrade is exactly when guidance matters most."""
+    from vnc_remote_secure.core import upgrader
+
+    monkeypatch.setattr(upgrader, "_state_path", lambda: str(tmp_path / "upgrade_state.json"))
+    upgrader._write_state({
+        "previous_version": "0.2.0",
+        "backup": "/tmp/b.tar.zst",
+        "started": 1000.0,
+    })
+    state = upgrader.detect_interrupted_upgrade()
+    assert state is not None
+    assert state["previous_version"] == "0.2.0"
+
+
+def test_finished_upgrade_not_interrupted(tmp_path, monkeypatch):
+    from vnc_remote_secure.core import upgrader
+
+    monkeypatch.setattr(upgrader, "_state_path", lambda: str(tmp_path / "upgrade_state.json"))
+    upgrader._write_state({"previous_version": "0.2.0", "started": 1.0, "finished": 2.0, "version": "0.3.0"})
+    assert upgrader.detect_interrupted_upgrade() is None
+
+
+def test_no_state_not_interrupted(tmp_path, monkeypatch):
+    from vnc_remote_secure.core import upgrader
+
+    monkeypatch.setattr(upgrader, "_state_path", lambda: str(tmp_path / "nope.json"))
+    assert upgrader.detect_interrupted_upgrade() is None
+
+
+def test_rollback_resolves_interrupted_marker(tmp_path, monkeypatch):
+    """A completed rollback must clear the interrupted-upgrade signal —
+    otherwise doctor keeps reporting an emergency the operator already
+    recovered from."""
+    import time as _time
+
+    from vnc_remote_secure.core import upgrader
+
+    state_file = tmp_path / "upgrade_state.json"
+    monkeypatch.setattr(upgrader, "_state_path", lambda: str(state_file))
+    backup = tmp_path / "backup.tar.zst"
+    backup.write_bytes(b"x")
+    state_file.write_text(json.dumps({
+        "previous_version": "unknown",
+        "backup": str(backup),
+        "started": _time.time(),
+    }))
+    assert upgrader.detect_interrupted_upgrade() is not None
+    monkeypatch.setattr(
+        "vnc_remote_secure.core.backup.restore_backup", lambda *a, **k: None
+    )
+    monkeypatch.setattr("vnc_remote_secure.core.test_isolation.guard_spawn", lambda *a, **k: None)
+    result = upgrader.perform_rollback()
+    assert result["ok"] is True
+    assert upgrader.detect_interrupted_upgrade() is None

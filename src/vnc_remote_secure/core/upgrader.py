@@ -248,6 +248,25 @@ def _upgrade_preflight() -> str | None:
     return None
 
 
+def detect_interrupted_upgrade() -> dict | None:
+    """Return the rollback receipt of an interrupted upgrade, or None.
+
+    REL-023: a machine that loses power or the operator that hits
+    Ctrl-C between 'started' and 'finished' leaves the install in an
+    unknown state — possibly mid-pip, possibly with services half
+    restarted. The receipt already records both markers, so the
+    detection is honest: started-but-never-finished means nobody knows
+    whether the install completed, and the safe path is the recorded
+    rollback. Surfaced by doctor as upgrade.interrupted.
+    """
+    state = _read_state()
+    if not state:
+        return None
+    if state.get("started") and not state.get("finished"):
+        return state
+    return None
+
+
 def perform_upgrade(source: str | None = None) -> dict:
     """Upgrade the package with automatic rollback on failure.
 
@@ -371,4 +390,11 @@ def perform_rollback() -> dict:
             result["error"] = "state restored but package reinstall " "failed — reinstall manually"
             return result
     result["ok"] = True
+    # Mark the receipt resolved: the interrupted-upgrade probe keys on
+    # started-without-finished, and a completed rollback IS the
+    # resolution of that state — without this mark doctor would keep
+    # reporting an emergency the operator already recovered from.
+    state["finished"] = time.time()
+    state["rolled_back"] = True
+    _write_state(state)
     return result
