@@ -40,6 +40,7 @@ class TestPowerAction:
 
     def test_confirm_abort(self, monkeypatch, capsys):
         monkeypatch.setattr("builtins.input", lambda *a: "n")
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
         monkeypatch.setattr(
             power,
             "host_power",
@@ -50,6 +51,7 @@ class TestPowerAction:
 
     def test_confirm_accept(self, monkeypatch):
         monkeypatch.setattr("builtins.input", lambda *a: "y")
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
         seen = []
         monkeypatch.setattr(
             power,
@@ -65,6 +67,7 @@ class TestPowerAction:
             raise EOFError
 
         monkeypatch.setattr("builtins.input", _eof)
+        monkeypatch.setattr("sys.stdin.isatty", lambda: True)
         assert cmd_power(_args("action")) == 1
         assert "Aborted" in capsys.readouterr().out
 
@@ -111,3 +114,19 @@ class TestPowerWol:
 
     def test_unknown_action(self):
         assert cmd_power(_args("frobnicate")) == 1
+
+
+class TestNonTtyContract:
+    """cli-compatibility policy: non-interactive invocation never sees
+    a prompt — it gets the actionable --yes bypass on stderr."""
+
+    def test_non_tty_aborts_with_bypass_hint(self, monkeypatch, capsys):
+        monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+        monkeypatch.setattr(
+            "builtins.input",
+            lambda *a: (_ for _ in ()).throw(AssertionError("prompt must not appear")),
+        )
+        assert cmd_power(_args("action")) == 1
+        err = capsys.readouterr().err
+        assert "--yes" in err
+        assert "non-interactive" in err

@@ -1,3 +1,4 @@
+import sys
 """``vnc-remote upgrade`` — self-upgrade with automatic rollback."""
 
 import logging
@@ -30,6 +31,16 @@ def _upgrade_run(args) -> int:
 
     source = getattr(args, "source", None)
     if not getattr(args, "yes", False):
+        # Non-interactive invocation must never print a prompt into a
+        # script's stdout — abort with the actionable bypass instead
+        # (cli-compatibility policy: --yes is the explicit contract).
+        if not sys.stdin.isatty():
+            print(
+                "Aborted: upgrade requires confirmation — pass --yes in "
+                "non-interactive use.",
+                file=sys.stderr,
+            )
+            return 1
         # Interactive confirmation — an upgrade rewrites the runtime
         # and touches the config backup path; never do it silently.
         try:

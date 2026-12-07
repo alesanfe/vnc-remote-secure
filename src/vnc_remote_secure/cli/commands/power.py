@@ -19,6 +19,15 @@ def _power_action(args) -> int:
         print(f"[DRY RUN] Would {args.action} this host")
         return 0
     if not getattr(args, "yes", False):
+        # Non-interactive invocation must never print a prompt into a
+        # script's stdout — abort with the actionable bypass instead.
+        if not sys.stdin.isatty():
+            print(
+                f"Aborted: {args.action} requires confirmation — pass --yes in "
+                "non-interactive use.",
+                file=sys.stderr,
+            )
+            return 1
         # Interactive confirmation — halting the host kills the portal
         # and every live session; never do it silently.
         try:
