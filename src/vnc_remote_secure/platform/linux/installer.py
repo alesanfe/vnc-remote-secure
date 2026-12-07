@@ -480,37 +480,40 @@ def install(project_root=None, service_user="vnc-remote"):
 
     logger.info("Starting Linux installation...")
 
-    # 1. Install system packages (nginx, fail2ban, tigervnc, etc.).
-    _install_system_packages()
+    # PKG-006 — partial-install recovery contract: every step is
+    # idempotent by design, so the honest rollback for an interrupted
+    # install is not a transaction manager but precise knowledge:
+    # which step failed, proof that re-running completes the install,
+    # and `uninstall` as the full-reversal path. The step journal makes
+    # a halfway state diagnosable instead of mysterious.
+    steps = [
+        ("system-packages", _install_system_packages),
+        ("directories", ensure_dirs),
+        ("config-files", lambda: _copy_config_files(project_root)),
+        ("runtime-user", lambda: create_runtime_user(service_user)),
+        ("temp-user", _create_temp_user),
+        ("ssl-certificates", _generate_ssl_certificates),
+        ("nginx", lambda: _configure_nginx(project_root)),
+        ("fail2ban", _configure_fail2ban),
+        ("firewall", _configure_firewall),
+        ("systemd-units", lambda: _install_systemd_units(project_root)),
+    ]
+    done = []
+    try:
+        for name, step in steps:
+            logger.info("install step: %s", name)
+            step()
+            done.append(name)
+    except Exception as exc:
+        raise RuntimeError(
+            f"installation failed at step '{name}' "
+            f"(completed: {', '.join(done) or 'none'}): {exc}. "
+            "Recovery: every step is idempotent — fix the cause and "
+            "re-run `vnc-remote install` to complete, or "
+            "`vnc-remote uninstall` to reverse what was done."
+        ) from exc
 
-    # 2. Create standard directories.
-    ensure_dirs()
-
-    # 3. Copy configuration files.
-    _copy_config_files(project_root)
-
-    # 4. Create the runtime service user.
-    create_runtime_user(service_user)
-
-    # 5. Create the temporary remote access user.
-    _create_temp_user()
-
-    # 6. Generate SSL certificates if none exist.
-    _generate_ssl_certificates()
-
-    # 7. Configure nginx reverse proxy.
-    _configure_nginx(project_root)
-
-    # 8. Configure fail2ban.
-    _configure_fail2ban()
-
-    # 9. Configure UFW firewall rules.
-    _configure_firewall()
-
-    # 10. Install the versioned systemd unit files shipped inside the package.
-    _install_systemd_units(project_root)
-
-    # 11. Set ownership on data/log/run directories.
+    # Set ownership on data/log/run directories.
     for path in (get_data_dir(), get_log_dir(), get_run_dir()):
         try:
             shutil.chown(path, service_user, service_user)

@@ -18,6 +18,12 @@
 # ============================================================================
 set -euo pipefail
 
+# Reproducibility input for every nested build: setuptools embeds
+# zip-entry timestamps in wheels and honors SOURCE_DATE_EPOCH — pin it
+# to the commit time before anything builds, or the project wheel
+# differs byte-to-byte between identical trees.
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && git log -1 --format=%ct 2>/dev/null || echo 1735689600)}"
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUTDIR="${ROOT}/dist"
 while [[ $# -gt 0 ]]; do
@@ -59,7 +65,7 @@ WHEELHOUSE="${STAGE}/usr/share/vnc-remote-secure/wheels"
 # tree re-builds interactively and behaves erratically) ------------------
 echo "== building project wheel"
 WHEEL_TMP="$(mktemp -d)"
-python3 -m pip wheel --no-deps --no-build-isolation -w "${WHEEL_TMP}" "${ROOT}" --quiet
+python3 -m pip wheel --no-deps -w "${WHEEL_TMP}" "${ROOT}" --quiet
 cp "${WHEEL_TMP}"/vnc_remote_secure-*.whl "${WHEELHOUSE}/" 2>/dev/null || \
 cp "${WHEEL_TMP}"/vnc-remote-secure-*.whl "${WHEELHOUSE}/"
 rm -rf "${WHEEL_TMP}"

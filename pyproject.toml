@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64", "wheel"]
+requires = ["setuptools>=68", "wheel"]  # >=68: honors SOURCE_DATE_EPOCH for reproducible wheels
 build-backend = "setuptools.build_meta"
 
 [project]
