@@ -92,7 +92,8 @@
 Estado global: **por verificar** salvo lo ya solapado con trabajo
 previo (catálogo de operaciones `engine/domain/operations.py` +
 matriz de paridad `tools/parity_matrix.py` cubren gran parte de
-ADM-014/015; forward-auth existe en producción pero sin documentar
-formalmente — IAM-001/002 pendientes). La ejecución sigue el orden
+ADM-014/015; forward-auth documentado formalmente en
+docs/installation/forward-auth.md (IAM-001/002, `063453c`) — contrato:
+la app nunca confía en identidad del edge, defensa en profundidad aditiva). La ejecución sigue el orden
 de dependencias §13: no empezar fases superiores hasta cerrar el
 gate 0.3.0.
