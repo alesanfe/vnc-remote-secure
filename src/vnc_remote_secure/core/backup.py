@@ -55,6 +55,11 @@ _GZIP_MAGIC = b"\x1f\x8b"
 _ZST_MAGIC = b"\x28\xb5\x2f\xfd"
 
 
+class BackupFormatError(RuntimeError):
+    """Corrupt or unsupported backup container surfaced by the
+    decompression/parse layer — always data, never a crash."""
+
+
 def _decompress_to_tar(src: str, work_dir: str) -> str:
     """Decompress a backup archive into a plain ``.tar`` in work_dir.
 
@@ -83,18 +88,26 @@ def _decompress_to_tar(src: str, work_dir: str) -> str:
             stream = raw
         out_path = os.path.join(work_dir, "_archive.tar")
         total = 0
-        with open(out_path, "wb") as dst:
-            while True:
-                chunk = stream.read(1 << 20)
-                if not chunk:
-                    break
-                total += len(chunk)
-                if total > _MAX_BACKUP_TOTAL_SIZE:
-                    raise RuntimeError(
-                        "Backup uncompressed size too large "
-                        f"({total} > {_MAX_BACKUP_TOTAL_SIZE})"
-                    )
-                dst.write(chunk)
+        try:
+            with open(out_path, "wb") as dst:
+                while True:
+                    chunk = stream.read(1 << 20)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > _MAX_BACKUP_TOTAL_SIZE:
+                        raise BackupFormatError(
+                            "Backup uncompressed size too large "
+                            f"({total} > {_MAX_BACKUP_TOTAL_SIZE})"
+                        )
+                    dst.write(chunk)
+        except zstandard.ZstdError as e:
+            # Corrupt frames with valid magic reach here — a corrupt
+            # backup is data, not a crash. Normalise at this layer so
+            # every caller (verify/restore/deep-verify) is protected
+            # without needing to know zstandard's exception types
+            # (found by fuzzing: ZstdError escaped verify_backup).
+            raise BackupFormatError(f"Archive decompression failed: {e}") from e
         if stream is not raw:
             stream.close()
         raw.close()
@@ -1291,7 +1304,7 @@ def verify_backup(backup_file: str) -> tuple:
                             while f.read(65536):
                                 pass
         return True, f"Archive intact ({count} members)", count
-    except (tarfile.TarError, OSError, EOFError) as e:
+    except (tarfile.TarError, OSError, EOFError, RuntimeError) as e:
         return False, f"Archive corrupt: {e}", -1
     finally:
         if tmp:

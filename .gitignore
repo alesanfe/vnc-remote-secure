@@ -178,3 +178,4 @@ mutants/
 .mutmut-cache
 audit-evidence/
 .venv-test/
+.hypothesis/

@@ -502,7 +502,11 @@ def _parse_header(path: str) -> dict | None:
             if fh.read(8) != _MAGIC:
                 return None
             hlen = int.from_bytes(fh.read(4), "big")
-            return json.loads(fh.read(hlen))
+            parsed = json.loads(fh.read(hlen))
+            # Valid JSON is not necessarily a valid header: scalars and
+            # arrays parse fine but every caller expects a mapping —
+            # anything else is a corrupt recording, not a crash downstream.
+            return parsed if isinstance(parsed, dict) else None
     except (OSError, ValueError, json.JSONDecodeError):
         return None
 
