@@ -211,3 +211,62 @@ class TestRestartService:
     def test_unknown_service_returns_none(self):
         import vnc_remote_secure.core.service_manager as sm
         assert sm.restart_service("not-a-service", {}) is None
+
+
+class TestPostDeployPermissionValidation:
+    """REL-015 — a deploy validates secret-file permissions and reports
+    findings in the structured result without failing the restart verdict."""
+
+    def _base_impact(self):
+        return {"services": [], "nginx_reload": False, "detail": {}}
+
+    def test_findings_included_in_result(self, tmp_path, monkeypatch):
+        from vnc_remote_secure.core.deploy import execute_deploy
+
+        findings = [{"severity": "high", "file": "/x/.env", "message": "too open"}]
+        monkeypatch.setattr(
+            "vnc_remote_secure.security.file_permissions.validate_secret_files",
+            lambda *a, **k: findings,
+        )
+        result = execute_deploy(self._base_impact(), state_dir=tmp_path, config={})
+        assert result["permissions"] == findings
+        assert any("permission" in n for n in result["notes"])
+        # findings must not flip the restart verdict — they may pre-date
+        # this deploy and the operator still needs the deploy result
+        assert result["ok"] is True
+
+    def test_clean_permissions_mean_empty_report(self, tmp_path, monkeypatch):
+        from vnc_remote_secure.core.deploy import execute_deploy
+
+        monkeypatch.setattr(
+            "vnc_remote_secure.security.file_permissions.validate_secret_files",
+            lambda *a, **k: [],
+        )
+        result = execute_deploy(self._base_impact(), state_dir=tmp_path, config={})
+        assert result["permissions"] == []
+        assert not any("permission" in n for n in result["notes"])
+
+    def test_dry_run_skips_validation(self, tmp_path, monkeypatch):
+        from vnc_remote_secure.core.deploy import execute_deploy
+
+        monkeypatch.setattr(
+            "vnc_remote_secure.security.file_permissions.validate_secret_files",
+            lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not run")),
+        )
+        result = execute_deploy(
+            self._base_impact(), state_dir=tmp_path, config={}, dry_run=True
+        )
+        assert "permissions" not in result
+
+    def test_validation_crash_never_breaks_deploy(self, tmp_path, monkeypatch):
+        """The validation is a safety net — its own failure must not
+        turn a good deploy into a failed one."""
+        from vnc_remote_secure.core.deploy import execute_deploy
+
+        monkeypatch.setattr(
+            "vnc_remote_secure.security.file_permissions.validate_secret_files",
+            lambda *a, **k: (_ for _ in ()).throw(OSError("disk gone")),
+        )
+        result = execute_deploy(self._base_impact(), state_dir=tmp_path, config={})
+        assert result["ok"] is True
+        assert result["permissions"] == []

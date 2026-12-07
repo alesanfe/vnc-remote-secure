@@ -327,6 +327,31 @@ def execute_deploy(
                 journal.end_step(f"restart-{svc}", False, "restart failed")
     finally:
         journal.finish(ok)
+    if not dry_run:
+        # REL-015 — deployment machinery (git pull, file replacement)
+        # can silently reset permission bits: git tracks only the exec
+        # bit, and files recreated outside git get the umask default.
+        # A deploy that leaves .env or a TLS key group/world-readable
+        # succeeded technically and failed in substance — surface the
+        # findings in the same structured result instead of hoping
+        # someone runs doctor afterwards. Reported, not fatal: the
+        # findings may pre-date this deploy, and the deploy's restart
+        # verdict must stay about restarts.
+        try:
+            from vnc_remote_secure.security.file_permissions import (
+                validate_secret_files,
+            )
+
+            findings = validate_secret_files()
+        except Exception:  # noqa: BLE001 — validation must never break deploys
+            findings = []
+        result["permissions"] = findings
+        if findings:
+            result["notes"].append(
+                f"{len(findings)} secret-file permission finding(s) after "
+                "deploy — run 'vnc-remote secrets check' and fix with "
+                "chmod 600 on the reported files"
+            )
     result["ok"] = ok
     result["journal"] = str(journal.path)
     return result

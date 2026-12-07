@@ -108,6 +108,12 @@ def cmd_deploy(args):
             print(f"  nginx:     {state}")
         for note in result["notes"]:
             print(f"  note: {note}")
+        perms = result.get("permissions") or []
+        if perms:
+            print(f"  PERMISSIONS: {len(perms)} secret-file finding(s) post-deploy:")
+            for f in perms[:5]:
+                print(f"    - {f.get('file')}: {f.get('message')}")
+            print("    fix: chmod 600 on the reported files (or 'vnc-remote secrets check')")
         if not result["restarted"] and not result["failed"] and not result.get("nginx"):
             print("  nothing required restarting")
         print(f"  journal: {result['journal']}")
