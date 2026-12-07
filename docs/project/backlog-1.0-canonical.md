@@ -137,4 +137,8 @@ gate 0.3.0.
 | PKG-008 frontend reproducible | completada | **prueba positiva**: doble npm build → hash idéntico |
 | PKG-009 matriz compatibilidad | completada | `docs/installation/compatibility-matrix.md` |
 | PKG-010 install e2e | implementada-por-validar | `install_test.sh` **6/6 PASS** — offline install + CLI smoke + idempotencia |
+| ADM-005 abstracción DNS | implementada-por-validar | `75f5269` — interface completa + 4 backends + updater service; **restaura capability perdida** (interval era config muerta) |
+| ADM-006 authelia/forward-auth | completada | `docs/installation/forward-auth.md` |
+| ADM-007 política API | completada | `docs/policies/api-versioning.md` |
+| ADM-008 política CLI | completada | `docs/policies/cli-compatibility.md` + gap real corregido (prompts non-TTY) |
 
