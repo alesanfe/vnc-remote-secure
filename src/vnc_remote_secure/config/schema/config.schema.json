@@ -208,6 +208,16 @@
       "type": "boolean",
       "description": "Explicit opt-out allowing unencrypted backups under hardened security profiles. Backups contain .env, TLS private keys and the auth signing secret — prefer BACKUP_PASSWORD."
     },
+    "BACKUP_KEEP_COUNT": {
+      "type": "integer",
+      "default": 10,
+      "description": "Retention: how many newest backups to keep. Older ones are pruned after a successful create — never the newest valid backup."
+    },
+    "BACKUP_KEEP_DAYS": {
+      "type": "number",
+      "default": 30,
+      "description": "Retention: backups older than this many days are pruned after a successful create. -1 disables age-based pruning."
+    },
     "BACKUP_PASSWORD": {
       "type": "string",
       "description": "When set, backups are Fernet-encrypted (.enc.tar.zst) and restore decrypts automatically. Required under hardened profiles unless BACKUP_ALLOW_PLAINTEXT is set."
