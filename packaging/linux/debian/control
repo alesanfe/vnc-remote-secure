@@ -9,11 +9,17 @@ Rules-Requires-Root: no
 Package: vnc-remote-secure
 Architecture: all
 Depends: ${python3:Depends}, ${misc:Depends},
-         python3-flask, python3-tornado, python3-cryptography,
-         python3-websockets, tigervnc-standalone-server, ffmpeg
+         python3-venv, python3-pip,
+         tigervnc-standalone-server, ffmpeg, websockify
 Recommends: nginx, certbot
 Description: Secure browser-based remote access
  Self-hosted remote access platform: browser VNC through noVNC,
  a web terminal, health monitoring, HTTPS/TLS, ephemeral shareable
  remote sessions with RBAC, MFA, rate limiting and hash-chained
  audit logging. Unified Python CLI (vnc-remote).
+ .
+ Python runtime dependencies ship as bundled wheels and install into
+ /opt/vnc-remote-secure/venv at postinst time (pip --no-index): the
+ version constraints in pyproject.toml cannot be satisfied by Debian
+ system packages (e.g. pydantic 2.x is absent before trixie), and an
+ offline install must never depend on PyPI reachability.

@@ -1,0 +1,10 @@
+# Example inventory — copy and adapt. Secrets belong in ansible-vault,
+# never in this file.
+all:
+  children:
+    remote_hosts:
+      hosts:
+        pi.example.com:
+          vrs_deb_url: "https://github.com/alesanfe/vnc-remote-secure/releases/download/v0.3.0/vnc-remote-secure_0.3.0-1_arm64-cp311.deb"
+          vrs_deb_checksum: "sha256:REPLACE-with-signed-SHA256SUMS-value"
+          vrs_run_installer: true

@@ -311,3 +311,28 @@ def test_rollback_resolves_interrupted_marker(tmp_path, monkeypatch):
     result = upgrader.perform_rollback()
     assert result["ok"] is True
     assert upgrader.detect_interrupted_upgrade() is None
+
+
+def test_preflight_refuses_upgrade_on_low_disk(monkeypatch):
+    """PKG-007 — a pip install dying of ENOSPC mid-upgrade leaves the
+    half-written venv rollback exists for; refusing up front is cheaper."""
+    import shutil
+    from collections import namedtuple
+
+    from vnc_remote_secure.core import upgrader
+
+    usage = namedtuple("usage", "total used free")
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: usage(0, 0, 10 * 1024 * 1024))
+    err = upgrader._upgrade_preflight()
+    assert err is not None and "disk space" in err
+
+
+def test_preflight_passes_with_enough_disk(monkeypatch):
+    import shutil
+    from collections import namedtuple
+
+    from vnc_remote_secure.core import upgrader
+
+    usage = namedtuple("usage", "total used free")
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: usage(0, 0, 1024 * 1024 * 1024))
+    assert upgrader._upgrade_preflight() is None

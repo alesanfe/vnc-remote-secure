@@ -1,0 +1,10 @@
+---
+# Selective by design: only restart when the package itself changed —
+# never as a blind "just in case" (PKG-005 / REL-012 philosophy).
+- name: vnc-remote-secure restart-if-running
+  ansible.builtin.systemd:
+    name: vnc-remote.service
+    state: restarted
+  when: >
+    ansible_facts.services['vnc-remote.service'] is defined and
+    ansible_facts.services['vnc-remote.service'].state == 'running'

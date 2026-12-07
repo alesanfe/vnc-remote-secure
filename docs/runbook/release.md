@@ -19,11 +19,29 @@
    section, keep the comparison links correct.
 3. **Migration guide** published for any breaking change.
 4. Tag: `git tag -s vX.Y.Z -m "vX.Y.Z"` — signed, never lightweight.
-5. CI builds artifacts (wheels/sdist/installers) — never hand-built.
-6. **Checksums published**: sha256 for every artifact, signed with
-   the same key as the tag.
-7. **Release notes** must include: breaking changes, behavior
-   changes, known risks, and the rollback procedure.
+5. CI builds artifacts — never hand-built. The full set per PKG-004:
+   - wheel + sdist (universal) — `scripts/release/build_artifacts.py`
+   - `.deb` per supported arch/python (`build_deb.sh` on matching
+     CI runners: amd64-cpXXX, arm64-cp311)
+   - offline tarball per arch (`build_tarball.sh`) — reproducibility
+     proven by double-build hash comparison in CI
+   - Windows installer
+6. **Published with the release**:
+   - `SHA256SUMS.txt` covering every artifact, signed with the same
+     key as the tag (cosign or gpg — `build_artifacts.py` handles both)
+   - `sbom.cdx.json` (CycloneDX, generated from pyproject)
+   - provenance/attestation: GitHub `gh attestation` or cosign
+     attest on the checksums file — the artifact-integrity story
+     must not depend on GitHub account security alone
+   - release notes per the draft template
+     (`docs/project/release-notes-0.3.0-draft.md` as model):
+     breaking changes, behavior changes, **known issues**, upgrade
+     guide link, rollback procedure, evidence links (drills, suite)
+   - link to the versioned documentation
+7. **Upgrade and rollback guides** linked in the release notes —
+   `docs/migration/` for upgrade, the rollback section of the
+   migration guide for rollback. A release without a tested rollback
+   path is not a release.
 
 ## Post-release validation
 

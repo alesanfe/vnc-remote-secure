@@ -1,0 +1,13 @@
+galaxy_info:
+  role_name: vnc_remote_secure
+  author: VNC Remote Secure Contributors
+  description: Idempotent install/upgrade of vnc-remote-secure from signed .deb artifacts
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Debian
+      versions: [bookworm]
+    - name: Ubuntu
+      versions: [jammy, noble]
+    # Raspberry Pi OS is Debian-derived — bookworm entry covers it.
+dependencies: []

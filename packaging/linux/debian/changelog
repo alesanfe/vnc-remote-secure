@@ -1,3 +1,13 @@
+vnc-remote-secure (0.3.0-1) unstable; urgency=medium
+
+  * Reliability release: systemd watchdog integration, selective
+    deployment, per-file backup checksums, retention policy,
+    interrupted-upgrade detection, post-deploy permission validation.
+  * Depends corrected: python runtime deps ship as bundled wheels
+    (flask/tornado references were stale — the stack is FastAPI).
+
+ -- VNC Remote Secure Contributors <security@localhost>  Mon, 07 Dec 2026 00:00:00 +0000
+
 vnc-remote-secure (0.2.0-1) unstable; urgency=medium
 
   * Initial Debian packaging: pybuild rules, systemd unit install,

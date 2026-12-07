@@ -245,6 +245,25 @@ def _upgrade_preflight() -> str | None:
             )
     except ImportError:
         pass  # older trees may lack the inspector — not fatal
+
+    # PKG-007 — free-space preflight: a pip install that dies mid-way
+    # for ENOSPC leaves the venv in exactly the half-written state the
+    # rollback exists for — better to refuse the upgrade up front.
+    # Wheels + build overhead for this project measure in the tens of
+    # MB; 256 MiB of headroom is conservative without being precious.
+    try:
+        import shutil
+
+        free = shutil.disk_usage(os.path.expanduser("~")).free
+        need = 256 * 1024 * 1024
+        if free < need:
+            return (
+                f"insufficient disk space for upgrade: {free // (1024*1024)} MiB "
+                f"free, need at least {need // (1024*1024)} MiB — free space "
+                "or prune backups (BACKUP_KEEP_COUNT) before upgrading"
+            )
+    except OSError:
+        pass  # can't measure — proceed; pip will fail loudly enough
     return None
 
 

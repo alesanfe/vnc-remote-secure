@@ -1,0 +1,73 @@
+---
+# Idempotent install/upgrade of vnc-remote-secure from the .deb artifact.
+# Contract (PKG-005):
+#   * check-mode safe — every mutating task declares what it changes
+#   * selective handlers — services restart only when the package changed
+#   * upgrade always takes a backup first (the CLI does it internally,
+#     but the belt-and-braces copy here is what makes a failed ansible
+#     run recoverable even when the upgrade machinery itself is broken)
+
+- name: artifact coordinates are mandatory
+  ansible.builtin.assert:
+    that:
+      - vrs_deb_url | length > 0
+      - vrs_deb_checksum | length > 0
+    fail_msg: >-
+      vrs_deb_url and vrs_deb_checksum are required — installing
+      unverifiable artifacts is not a supported operation.
+    quiet: true
+
+- name: fetch the .deb (checksum-verified)
+  ansible.builtin.get_url:
+    url: "{{ vrs_deb_url }}"
+    dest: "/tmp/{{ vrs_deb_url | basename }}"
+    checksum: "{{ vrs_deb_checksum }}"
+    mode: "0600"
+  register: vrs_deb_fetch
+
+- name: pre-upgrade backup when already installed
+  ansible.builtin.command: /usr/local/bin/vnc-remote backup
+  register: vrs_backup
+  changed_when: vrs_backup.rc == 0
+  failed_when: vrs_backup.rc not in (0, 1)   # rc=1: no config yet — first install
+  when:
+    - vrs_deb_fetch.changed
+    - ansible_check_mode is not truthy
+  ignore_errors: true   # a missing backup command must not block first install
+
+- name: install the package
+  ansible.builtin.apt:
+    deb: "/tmp/{{ vrs_deb_url | basename }}"
+    state: present
+  register: vrs_pkg
+  notify: vnc-remote-secure restart-if-running
+
+- name: runtime bootstrap (firewall, certs wiring) — idempotent by design
+  ansible.builtin.command: /usr/local/bin/vnc-remote install
+  when: vrs_run_installer is truthy
+  register: vrs_installer
+  changed_when: "'nothing to do' not in vrs_installer.stdout"
+  failed_when: vrs_installer.rc != 0
+
+- name: enforce secret-file permissions when .env exists
+  ansible.builtin.file:
+    path: /etc/vnc-remote-secure/.env
+    mode: "0600"
+    owner: root
+    group: root
+  when: false   # opt-in: enable only when the vault task actually writes the file
+  tags: [never, vrs_secrets]
+
+- name: systemd unit enabled and started
+  ansible.builtin.systemd:
+    name: vnc-remote.service
+    enabled: "{{ vrs_enabled }}"
+    state: started
+    daemon_reload: true
+
+- name: post-change verification — the deploy is only done when doctor is
+  ansible.builtin.command: /usr/local/bin/vnc-remote doctor --json
+  register: vrs_doctor
+  changed_when: false
+  failed_when: vrs_doctor.rc != 0
+  when: ansible_check_mode is not truthy

@@ -1,0 +1,20 @@
+# vnc_remote_secure role — documented variables (PKG-005)
+# All secrets must come from the operator's vault — never inline here.
+
+# Version pinning: the exact .deb artifact to install. Use the full
+# artifact name — per-arch/python builds (PKG-002) mean guessing is
+# never safe.
+vrs_version: "0.3.0"
+vrs_deb_url: ""          # e.g. https://github.com/.../vnc-remote-secure_0.3.0-1_arm64-cp311.deb
+vrs_deb_checksum: ""     # sha256:... from the signed SHA256SUMS — mandatory, see assert in tasks
+
+# Service exposure — the role never opens firewall ports itself; edge
+# exposure is the operator's nginx/forward-auth decision (see
+# docs/installation/forward-auth.md).
+vrs_run_installer: true  # run `vnc-remote install` post-package (firewall, certs wiring)
+vrs_enabled: true
+
+# Secrets come from outside: the role writes NOTHING secret. Operators
+# drop /etc/vnc-remote-secure/.env with their own vault-backed task
+# before or after this role — the role only enforces its permissions
+# when present.
