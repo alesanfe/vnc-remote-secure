@@ -11,6 +11,15 @@ import subprocess
 import sys
 
 
+def _expected_version() -> str:
+    """The version the CLI must report — read from the package itself
+    so a legitimate bump never breaks this test spuriously."""
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "src"))
+    from vnc_remote_secure import __version__
+
+    return __version__
+
+
 def test_cli_version():
     result = subprocess.run(
         [sys.executable, "-m", "vnc_remote_secure", "version"],
@@ -22,7 +31,7 @@ def test_cli_version():
         },
     )
     assert result.returncode == 0
-    assert "0.2.0" in result.stdout
+    assert _expected_version() in result.stdout
 
 
 def test_cli_version_runs_on_any_platform():
@@ -37,4 +46,4 @@ def test_cli_version_runs_on_any_platform():
         },
     )
     assert result.returncode == 0
-    assert "0.2.0" in result.stdout
+    assert _expected_version() in result.stdout
