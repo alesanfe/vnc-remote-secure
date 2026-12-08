@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+Phase-gate certification for reproducible distribution (DIST). The
+packaging machinery shipped inside the 0.3.0 program; this release
+certifies installation from published artifacts on a clean host.
+
+### Fixed
+- **Tarball self-installation** (found by clean-container validation):
+  SHA256SUMS.txt separator format made all 286 entries unverifiable;
+  the CLI wrapper and .env.example were missing from the payload;
+  install.sh never installed Python dependencies. All fixed — the
+  offline install now completes end-to-end on debian:12-slim.
+
+### Evidence
+- docs/reports/drill-2026-12-08-dist-ops002.md — install→validate→
+  restore→doctor on a clean host; restored .env byte-identical to the
+  production backup source.
+
 ## [0.4.0] - 2026-12-08
 
 Phase-gate certification for the administration/parity/contracts track
@@ -1110,7 +1128,8 @@ to Linux/Raspberry Pi and Windows machines.
 - **Windows**: Windows 10+ with Git Bash, Python 3.11+, UltraVNC binaries
 - **Client**: Any modern web browser (Chrome, Firefox, Safari, Edge)
 
-[Unreleased]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.1.0...v0.2.0
