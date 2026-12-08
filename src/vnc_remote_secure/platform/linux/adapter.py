@@ -22,6 +22,94 @@ from vnc_remote_secure.platform.base import PlatformAdapter
 logger = logging.getLogger(__name__)
 
 
+def _provision_desktop_audio(desktop_user, home):
+    """Provision multiuser audio routing into the desktop user's home.
+
+    The desktop session runs as an isolated uid while PipeWire runs as
+    the service owner, and pipewire-pulse refuses cross-uid clients at
+    the socket. The vnc-pulse-proxy systemd unit relays the pulse
+    socket through socat running as the owner — this function wires the
+    user-level half of that routing on every vnc start, because the
+    desktop account is ephemeral and its home may have been wiped:
+
+    - ``~/.vnc/audio-env`` exports ``PULSE_SERVER`` at the proxy
+      socket; the xstartup is made to source it (injected into an
+      existing file after the shebang, or written fresh when missing)
+    - ``~/.config/pulse/cookie`` — pulse auth cookie copied from the
+      service owner so libpulse trusts the relayed server
+
+    Everything runs as the desktop user itself through the same
+    passwordless ``sudo -u`` the spawn path already uses, so ownership
+    is correct by construction. Best-effort: audio must never block
+    the desktop from starting.
+    """
+    import shlex as _shlex
+
+    if not os.path.exists(_PULSE_PROXY_SOCKET):
+        return
+
+    def _as_desktop(script, stdin_bytes=None):
+        try:
+            subprocess.run(
+                [
+                    "sudo", "-n", "-u", desktop_user,
+                    "env", f"HOME={home}", "/bin/sh", "-c", script,
+                ],
+                input=stdin_bytes,
+                capture_output=True,
+                timeout=10,
+                check=False,
+            )
+        except Exception as e:  # noqa: BLE001 - provisioning must never break start
+            logger.debug("desktop audio provisioning step failed: %s", e)
+
+    env_file = (
+        "# Multiuser audio: the desktop session runs as an isolated uid\n"
+        "# and pipewire-pulse restricts cross-uid clients at the socket,\n"
+        "# so apps emit through the vnc-pulse-proxy relay owned by the\n"
+        "# PipeWire user. Without this nothing in the session produces\n"
+        "# audio and the stream carries silence.\n"
+        f"export PULSE_SERVER=unix:{_PULSE_PROXY_SOCKET}\n"
+    ).encode()
+    vdir = _shlex.quote(os.path.join(home, ".vnc"))
+    _as_desktop(f"mkdir -p {vdir} && cat >{vdir}/audio-env", stdin_bytes=env_file)
+
+    source_line = '[ -f "$HOME/.vnc/audio-env" ] && . "$HOME/.vnc/audio-env"'
+    # Inject the sourcing right after the shebang when an xstartup
+    # exists but never heard of audio-env; write the known-good session
+    # script when the ephemeral user's home came up empty. The sed '1a'
+    # form keeps every existing line (custom GDK backend fixes etc.)
+    # while guaranteeing the export precedes the exec of Xsession.
+    inject = (
+        f'if [ -f {vdir}/xstartup ]; then\n'
+        f'  grep -q audio-env {vdir}/xstartup 2>/dev/null || '
+        f"sed -i '1a {source_line}' {vdir}/xstartup\n"
+        f'else\n'
+        f'  cat >{vdir}/xstartup && chmod 755 {vdir}/xstartup\n'
+        f'fi'
+    )
+    fresh_xstartup = (
+        "#!/bin/sh\n"
+        f"{source_line}\n"
+        "unset SESSION_MANAGER\n"
+        "unset DBUS_SESSION_BUS_ADDRESS\n"
+        "export GDK_BACKEND=x11\n"
+        "unset WAYLAND_DISPLAY\n"
+        "exec /etc/X11/Xsession /usr/bin/startlxde-pi\n"
+    ).encode()
+    _as_desktop(inject, stdin_bytes=fresh_xstartup)
+
+    cookie_src = os.path.expanduser("~/.config/pulse/cookie")
+    try:
+        with open(cookie_src, "rb") as fh:
+            cookie = fh.read()
+    except OSError:
+        cookie = b""
+    if cookie:
+        cdir = _shlex.quote(os.path.join(home, ".config", "pulse"))
+        _as_desktop(f"mkdir -p {cdir} && cat >{cdir}/cookie", stdin_bytes=cookie)
+
+
 def _primary_lan_ip():
     """UDP socket trick for the primary LAN IP (no traffic is
     actually sent — connect() only selects the route/interface)."""
@@ -37,6 +125,12 @@ def _primary_lan_ip():
         logger.debug("LAN IP detection via UDP socket failed: %s", e)
     return None
 
+
+# Multiuser audio: the pulse socket relay exposed by the
+# vnc-pulse-proxy systemd unit. pipewire-pulse rejects cross-uid
+# clients at the socket (SO_PEERCRED), so sharing the real socket
+# path is not enough — the proxy presents owner credentials.
+_PULSE_PROXY_SOCKET = "/run/pulse-shared/proxy"
 
 # Container/hypervisor bridges route only inside the host —
 # advertising them as LAN access links sends clients to unreachable
@@ -275,6 +369,7 @@ class LinuxAdapter(PlatformAdapter):
             from vnc_remote_secure.vendor.d3des import encrypt_vnc_password
 
             pw = _pwd.getpwnam(desktop_user)
+            _provision_desktop_audio(desktop_user, pw.pw_dir)
             vdir = os.path.join(pw.pw_dir, ".vnc")
             vpass = os.path.join(vdir, "passwd")
             inner_args = list(cmd)
