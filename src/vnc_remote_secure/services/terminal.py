@@ -537,6 +537,20 @@ class TerminalWebSocket:
             ephemeral_cookie=eph,
         )
         if not allowed:
+            # A stale/invalid cookie must not shadow valid Basic
+            # credentials: token precedence means a VALID token wins,
+            # never that a garbage token is worse than no token. The
+            # edge-injected Basic identity (post-SSO) is exactly as
+            # strong as the cookie path, so falling back costs nothing.
+            if (
+                _basic_auth_enabled()
+                and auth
+                and check_terminal_auth(
+                    auth, client_ip=client_ip_from(self.request.headers, self.request.remote_ip)
+                )
+            ):
+                self._ws_conn_id = None
+                return True
             self.close(code=1008, reason=reason)
             return False
         # RBAC split: an ephemeral session needs terminal_write to run
