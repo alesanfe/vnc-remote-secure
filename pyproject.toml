@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "vnc-remote-secure"
-version = "0.5.0"
+version = "1.0.0"
 description = "Secure browser-based remote access via VNC, noVNC, and web terminal"
 readme = "README.md"
 license = { file = "LICENSE" }

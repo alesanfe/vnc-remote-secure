@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.1] - 2026-12-08
+
+Release candidate. All automatable backlog items for 1.0.0 are complete;
+remaining gates are human/external by definition — see
+docs/project/go-no-go-1.0.0.md for the decision record.
+
+### Added
+- Supply-chain verification on the production dependency closure:
+  pip-audit in the clean-host venv reports zero vulnerabilities in
+  runtime dependencies (only pip/setuptools bootstrap tooling flagged).
+- SBOM regenerated: sbom.json, 57 components.
+- Performance evidence on real Pi hardware: 957 rps sustained load,
+  p95 ≤ 12.8ms, zero errors, rate limiting observed active.
+- Migration guide 0.x→1.0 (docs/migration/0.x-to-1.0.md) with
+  rollback and format-stability guarantees.
+- Go/no-go dossier consolidating every release-gate criterion with
+  its evidence (RC-030 input).
+
 ## [0.5.0] - 2026-12-08
 
 Phase-gate certification for reproducible distribution (DIST). The

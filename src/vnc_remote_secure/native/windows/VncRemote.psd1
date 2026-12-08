@@ -4,7 +4,7 @@
 
 @{
     RootModule        = 'VncRemote.psm1'
-    ModuleVersion      = '0.5.0'
+    ModuleVersion      = '1.0.0'
     GUID              = '8a59fbcf-a91f-4ab5-86c5-18e0bfa9acf0'
     Author            = 'VNC Remote Secure Contributors'
     Description       = 'Native PowerShell module for VNC Remote Secure on Windows'
