@@ -397,7 +397,7 @@ def _controls_injection() -> str:
   };
 
   // ---- Audio toggle: MSE pipeline over the /audio/ stream ----
-  const audio = { ws: null, el: null, ms: null, sb: null, queue: [], url: null, btn: null };
+  const audio = { ws: null, el: null, ms: null, sb: null, queue: [], url: null, btn: null, chase: 0 };
   const audioFlush = () => {
     const sb = audio.sb;
     if (!sb || sb.updating) return;
@@ -405,8 +405,33 @@ def _controls_injection() -> str:
     if (!chunk) return;
     try { sb.appendBuffer(chunk); } catch { /* live stream tolerates gaps */ }
   };
+  // Latency control for a live stream: capture and browser clocks
+  // drift apart and network jitter arrives in bursts — the buffer
+  // AHEAD of the playhead only ever grows and the user hears the
+  // desktop seconds late. Chase the live edge: nudge playbackRate
+  // for moderate drift (inaudible catch-up), hard-seek when too far
+  // behind for a gentle correction.
+  const audioChase = () => {
+    const sb = audio.sb;
+    const el = audio.el;
+    if (!sb || sb.updating || !el || el.paused) return;
+    try {
+      if (sb.buffered.length === 0) return;
+      const edge = sb.buffered.end(sb.buffered.length - 1);
+      const ahead = edge - el.currentTime;
+      if (ahead > 2.5) {
+        el.currentTime = Math.max(0, edge - 0.3);
+        if (el.playbackRate !== 1) el.playbackRate = 1;
+      } else if (ahead > 0.6) {
+        if (el.playbackRate === 1) el.playbackRate = 1.08;
+      } else if (el.playbackRate !== 1) {
+        el.playbackRate = 1;
+      }
+    } catch { /* best-effort */ }
+  };
   const audioStop = () => {
     if (audio.ws) { try { audio.ws.close(); } catch { /* noop */ } audio.ws = null; }
+    if (audio.chase) { clearInterval(audio.chase); audio.chase = 0; }
     audio.queue = [];
     audio.sb = null;
     if (audio.ms && audio.ms.readyState === 'open') {
@@ -447,8 +472,13 @@ def _controls_injection() -> str:
             }
           } catch { /* best-effort */ }
           audioFlush();
+          audioChase();
         });
         audioFlush();
+        // Drift correction must also run when no appends happen
+        // (silent desktop = no incoming chunks = no updateend).
+        if (audio.chase) clearInterval(audio.chase);
+        audio.chase = setInterval(audioChase, 500);
         el.play().catch(() => {});
       } catch { audioStop(); }
     });

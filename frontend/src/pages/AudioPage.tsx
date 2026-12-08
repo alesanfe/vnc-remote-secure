@@ -23,6 +23,7 @@ export default function AudioPage() {
   const sbRef = useRef<SourceBuffer | null>(null);
   const queueRef = useRef<ArrayBuffer[]>([]);
   const objUrlRef = useRef<string | null>(null);
+  const chaseRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // The WS delivers arbitrary-size slices of a continuous MP3 stream —
   // decodeAudioData cannot parse partial frames (it needs a complete
@@ -62,9 +63,42 @@ export default function AudioPage() {
     }
   };
 
+  // Latency control for a live stream: the capture clock (ffmpeg on
+  // the host) and the browser audio clock drift apart, and network
+  // jitter arrives in bursts — the buffer AHEAD of the playhead only
+  // ever grows, and the user hears the desktop seconds late. Chase
+  // the live edge: nudge playbackRate for moderate drift (inaudible
+  // catch-up), hard-seek when too far behind for a gentle correction.
+  // The pause toggle freezes the playhead by design — chasing only
+  // applies while actually playing.
+  const chaseLiveEdge = () => {
+    const sb = sbRef.current;
+    const audio = audioRef.current;
+    if (!sb || sb.updating || !audio || audio.paused) return;
+    try {
+      if (sb.buffered.length === 0) return;
+      const edge = sb.buffered.end(sb.buffered.length - 1);
+      const ahead = edge - audio.currentTime;
+      if (ahead > 2.5) {
+        audio.currentTime = Math.max(0, edge - 0.3);
+        if (audio.playbackRate !== 1) audio.playbackRate = 1;
+      } else if (ahead > 0.6) {
+        if (audio.playbackRate === 1) audio.playbackRate = 1.08;
+      } else if (audio.playbackRate !== 1) {
+        audio.playbackRate = 1;
+      }
+    } catch {
+      /* best-effort — a transient state must never wedge playback */
+    }
+  };
+
   const teardownMedia = () => {
     queueRef.current = [];
     sbRef.current = null;
+    if (chaseRef.current) {
+      clearInterval(chaseRef.current);
+      chaseRef.current = null;
+    }
     if (msRef.current) {
       try {
         if (msRef.current.readyState === 'open') msRef.current.endOfStream();
@@ -133,8 +167,13 @@ export default function AudioPage() {
           sb.addEventListener('updateend', () => {
             pruneBuffer();
             flushQueue();
+            chaseLiveEdge();
           });
           flushQueue();
+          // Drift correction must also run when no appends happen
+          // (silent desktop = no incoming chunks = no updateend).
+          if (chaseRef.current) clearInterval(chaseRef.current);
+          chaseRef.current = setInterval(chaseLiveEdge, 500);
           void audio.play().catch(() => {
             // Autoplay policy — Connect is a user gesture so this
             // should not fire, but never wedge the pipeline on it.
