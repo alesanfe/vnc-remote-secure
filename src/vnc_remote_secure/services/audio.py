@@ -210,7 +210,12 @@ class AudioStreamServer:
     async def stop_ffmpeg(self):
         """Stop ffmpeg process."""
         if self.ffmpeg_process:
-            self.ffmpeg_process.terminate()
+            # The process may already be dead (e.g. PipeWire restarted
+            # and ffmpeg exited on its own) — terminate() on a reaped
+            # child raises ProcessLookupError, which must not escape
+            # and kill the audio_reader task.
+            with contextlib.suppress(ProcessLookupError):
+                self.ffmpeg_process.terminate()
             try:
                 # A wedged encoder must not hang shutdown forever —
                 # escalate to kill after the grace period.

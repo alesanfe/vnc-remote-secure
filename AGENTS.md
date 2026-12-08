@@ -539,3 +539,35 @@ string. The watchdog/status probe for `vnc` therefore uses
 `_port_listening` (passive socket-table check, see
 `_PASSIVE_PROBE_SERVICES`); external monitors should check the
 websockify port or `/health/ready` instead.
+
+### Audio/gamepad on this host (enabled 2026-12-08)
+
+- `AUDIO_STREAM_ENABLED=true`, `GAMEPAD_ENABLED=true` in `.env` — both verified
+  end-to-end through the edge (WS 101, ffmpeg streaming, virtual device created).
+- gamepad requires: `evdev` pip package (installed `--user` with
+  `--break-system-packages` — PEP 668 host) and `/dev/uinput` access via the
+  `uinput` group: udev rule at `/etc/udev/rules.d/99-uinput.rules`
+  (`KERNEL=="uinput", GROUP="uinput", MODE="0660"`), user `alesanfe` is a member.
+  Shells spawned before the group add lack it — restart services from a fresh
+  login or via `sg uinput -c '...'`.
+- The virtual device (`VNC Remote Virtual Gamepad`) is created on first client
+  input, not at service startup — absence at idle is expected.
+
+## Audio multiusuario (Pi) — arquitectura
+
+La sesión de escritorio corre como `vnc-desktop` (uid 993) pero PipeWire
+corre como `alesanfe` (uid 1000). pipewire-pulse **restringe clientes de
+otro uid** (SO_PEERCRED): conectan pero los streams se cuelgan — no basta
+compartir el socket. Solución implantada:
+
+- `vnc-pulse-proxy.service` (systemd system, `/etc/systemd/system/`):
+  socat como alesanfe en `UNIX-LISTEN:/run/pulse-shared/proxy` →
+  `UNIX-CONNECT:/run/user/1000/pulse/native`. Al proxy correr como
+  alesanfe, pipewire ve credenciales de owner y da acceso completo.
+- `/run/pulse-shared/` se crea por tmpfiles.d (`pulse-shared.conf`).
+- `/home/vnc-desktop/.vnc/xstartup` exporta
+  `PULSE_SERVER=unix:/run/pulse-shared/proxy` (el xstartup lo lee el
+  usuario vnc-desktop, NO el de alesanfe). La cookie pulse está copiada
+  en `/home/vnc-desktop/.config/pulse/cookie`.
+- NO usar snd_aloop: pipewire lo secuestra como sink por defecto y
+  auto_null desaparece. El módulo está descargado y sin carga automática.
