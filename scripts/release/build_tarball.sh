@@ -50,7 +50,9 @@ mkdir -p "${STAGE}"
 
 # --- deterministic payload from git ls-files --------------------------------
 # Only the paths an installation needs — not the whole repo.
-INCLUDE_RE='^(src/|pyproject\.toml|README\.md|LICENSE|packaging/linux/install\.sh|docs/installation/|docs/runbook/|config\.schema)'
+# install.sh pre-flight requires the CLI wrapper and .env.example at the
+# tree root — a tarball without them cannot run its own documented install.
+INCLUDE_RE='^(src/|pyproject\.toml|README\.md|LICENSE|vnc-remote|\.env\.example|packaging/linux/install\.sh|docs/installation/|docs/runbook/|config\.schema)'
 ( cd "${ROOT}" && git ls-files | grep -E "${INCLUDE_RE}" | while read -r f; do
     mkdir -p "${STAGE}/$(dirname "$f")"
     cp "${ROOT}/$f" "${STAGE}/$f"
@@ -110,8 +112,10 @@ SHA256SUMS of the release.
 EOF
 
 # --- MANIFEST: per-file sha256, sorted ---------------------------------------
+# sha256sum emits "<hash>  ./path" — strip exactly the "./", keeping the
+# canonical two-space separator so `sha256sum -c` parses the file back.
 ( cd "${STAGE}" && find . -type f ! -name 'SHA256SUMS.txt' -print0 \
-    | sort -z | xargs -0 sha256sum | sed 's| \./|  |' > SHA256SUMS.txt )
+    | sort -z | xargs -0 sha256sum | sed 's|^\([0-9a-f]\{64\}\)  \./|\1  |' > SHA256SUMS.txt )
 
 # --- normalized metadata + deterministic tar ---------------------------------
 EPOCH="${SOURCE_DATE_EPOCH:-$(cd "${ROOT}" && git log -1 --format=%ct 2>/dev/null || echo 1735689600)}"

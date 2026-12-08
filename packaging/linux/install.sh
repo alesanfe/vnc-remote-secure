@@ -92,9 +92,38 @@ else
 fi
 chmod 0755 "${CLI_DST}"
 
+# --- Python dependencies (offline, from bundled wheels) -------------------
+# The copied source tree is NOT import-complete on its own — without this
+# step `vnc-remote` dies with ModuleNotFoundError on first run. When the
+# distribution ships a wheels/ directory (offline tarball / .deb payload),
+# install it into a venv and point the CLI at that interpreter.
+if [[ -d "${REPO_ROOT}/wheels" ]]; then
+    log "Installing Python runtime offline from bundled wheels"
+    python3 -m venv "${APP_DIR}/venv"
+    "${APP_DIR}/venv/bin/pip" install --quiet --no-index \
+        --find-links "${REPO_ROOT}/wheels" vnc-remote-secure
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - <<PYEOF
+import pathlib
+p = pathlib.Path("${CLI_DST}")
+s = p.read_text()
+# The pip-installed package inside the venv is canonical — drop the
+# source-tree PYTHONPATH and use the venv interpreter.
+s = s.replace("    PY=python3", '    PY="${APP_DIR}/venv/bin/python"')
+import re
+s = re.sub(r'^export PYTHONPATH=.*$', 'export PYTHONPATH=""', s, flags=re.M)
+p.write_text(s)
+PYEOF
+    fi
+fi
+
 # --- Reload systemd ----------------------------------------------------------
-log "Reloading systemd daemon"
-systemctl daemon-reload
+if command -v systemctl >/dev/null 2>&1; then
+    log "Reloading systemd daemon"
+    systemctl daemon-reload
+else
+    log "systemctl not present — skipping daemon-reload (install the units manually)"
+fi
 
 # --- Create runtime directories ----------------------------------------------
 log "Creating runtime directories"
