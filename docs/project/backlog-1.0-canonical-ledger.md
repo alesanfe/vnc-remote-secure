@@ -193,3 +193,11 @@ auditoría externa aceptada formalmente como riesgo diferido a 1.1.0.
 Pendientes post-1.0 (humanos, no bloquean GA por decisión del propietario):
 OPS-023 validación de runbooks por tercero, UX-013/014 validación con
 usuarios no-desarrolladores, auditoría de seguridad externa (SEC-023..030).
+
+## Addendum 2026-12-08 (post-GA) — acciones finales ejecutadas
+
+- **Nominación Patch the Planet (Calif/OpenAI) enviada** — formulario oficial, HTTP 200; reportes llegarán a alex.0002002@gmail.com (pendiente verificación Formspree del owner).
+- **Docs versionadas publicadas**: mike deploy 1.0.0+latest a gh-pages — pipeline "pages build and deployment" success en CI.
+- **CI v1.0.0 verde**: Security ✓ Integration ✓ scorecard ✓ pages ✓.
+- **.deb v1.0.0-1 arm64 construido** (40MB, 45 wheels bundled) — smoke ubuntu:24.04 en vuelo por lentitud apt; validación debian previa registrada.
+- Items que permanecen humanos/externos: auditoría externa (en curso vía Calif), OPS-023, UX-013/014, drills host físico, DNS-004 Cloudflare.
