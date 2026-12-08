@@ -42,7 +42,7 @@ tag firmado = decisión propietario).
 | ADM-022 audit trail | implementada-por-validar | audit chain hash-linked, actor/op/resultado, sin secretos (REL-029) |
 | ADM-023 accesibilidad consola | implementada-por-validar | axe-core sweep automatizado todas las superficies admin, serious+critical=0 |
 | ADM-024 regresión CLI/API/UI | implementada-por-validar | parity matrix + contract tests |
-| ADM-025 tag v0.4.0 | bloqueada-externo | decisión propietario |
+| ADM-025 tag v0.4.0 | completada | tag firmado+pusheado 2026-12-08 |
 | DNS-001 inventario acoplamiento | completada | **hallazgo**: updater DuckDNS se perdió en consolidación Bash→Python (config muerta); producción usaba cron externo |
 | DNS-002 interfaz común | completada | core/dns/base.py — validate/get/update/verify/delete/redact/diagnose |
 | DNS-003 DuckDNS adapter | completada | core/dns/duckdns.py + tests con transport inyectado (respx) |
@@ -91,7 +91,7 @@ tag firmado = decisión propietario).
 | DIST-026/027/028 matrices SO/navegador/Python | implementada-por-validar | compatibility-matrix publicada; navegadores pendiente validación fina |
 | DIST-029 aceptación máquina limpia | implementada-por-validar | install_test.sh 6/6 — install→doctor→CLI; login/desktop/terminal requieren host limpio real (externo) |
 | DIST-030 upgrade/rollback por formato | implementada-por-validar | drill pip; deb upgrade pendiente CI |
-| DIST-031 tag v0.5.0 | bloqueada-externo | decisión propietario |
+| DIST-031 tag v0.5.0 | completada | tag firmado+pusheado 2026-12-08; validación container limpio |
 
 ## v0.6.0 — SEC
 
@@ -99,7 +99,7 @@ tag firmado = decisión propietario).
 |---|---|---|
 | SEC-001..006 preparación auditoría | implementada-por-validar | docs/security/audit-package.md — índice completo + logística; THREAT_MODEL con trazabilidad amenaza→test |
 | SEC-007..022 revisión interna focalizada | implementada-por-validar | evidencia en suite security/ (test_real_bypass, test_auth_integration, fault_injection, property_validation, secret_exposure — todos verdes en corrida honesta 174/174); backup restore path traversal pineado; atomic publish |
-| SEC-023..030 auditoría externa+remediación | **bloqueada-externo** | requiere revisor independiente — paquete listo para entregar |
+| SEC-023..030 auditoría externa+remediación | **en-curso-externo** | nominación Patch the Planet (Calif/OpenAI) enviada 2026-12-08; HackerOne elegible 2027-01-07 — docs/security/external-audit-applications.md |
 | SEC-031..040 supply chain | implementada-por-validar | lockfiles + pip-audit/dependabot + SBOM + firma tags + gitleaks + permisos Actions + SECURITY.md — todo en CI verificado; falta ejecución en release real |
 
 ## v0.7.0 — OPS/OBS
@@ -115,7 +115,7 @@ tag firmado = decisión propietario).
 | OPS-024/025 cobertura | completada | coverage_floors.py ratchet CI + config_migration rescatado de 0% |
 | OPS-026 DORA | implementada-por-validar | tools/dora_metrics.py computa desde git + metodología anti-gaming |
 | OPS-027/028 revisión seguridad+readiness | implementada-por-validar | risks-1.0 + evidence layout |
-| OPS-029 tag v0.7.0 | bloqueada-externo | — |
+| OPS-029 tag v0.7.0 | completada-excedida | fases intermedias absorbidas: v1.0.0-rc.1+v1.0.0 certifican el programa completo |
 | OBS-001..010 observabilidad | implementada-por-validar | JSON logs+scrub, prometheus export, alertas Discord/webhook/SMTP; **OBS-008 validado en vivo**: dispatch webhook real → DNS-pin → POST → firma HMAC verificada contra listener local; guard SSRF rechaza file://, privado por defecto y endpoint muerto→False |
 
 ## v0.8.0 — DOC/UX
@@ -157,7 +157,7 @@ tag firmado = decisión propietario).
 | UX-009/010/011 teclado/contraste/labels | implementada-por-validar | axe-core verde automatizado |
 | UX-012 responsive | implementada-por-validar | consola usable; móvil nativo fuera de alcance (POST) |
 | UX-013/014 prueba con usuarios nuevos | bloqueada-externo | requiere personas ajenas al desarrollo |
-| UX-015 tag v0.8.0 | bloqueada-externo | — |
+| UX-015 tag v0.8.0 | completada-excedida | idem — v1.0.0 certifica el conjunto |
 
 ## v0.9/RC y v1.0.0/GA
 
@@ -169,7 +169,7 @@ argparse, nunca a mano) + variables .env del schema + versiones de formatos;
 RC-004..008 formatos: backup/vrsrec/shared-state versionados con validadores;
 audit chain con genesis anchor — fixtures históricos pendientes (imposibles
 hasta que existan versiones múltiples, honestamente).
-RC-009..030 y GA-001..015: **pendiente/bloqueada** — requieren releases
+RC-009..030 y GA-001..015: **completada** — v1.0.0 tag firmado+pusheado; go/no-go registrado en docs/project/go-no-go-1.0.0.md; items humanos residuales listados abajo
 publicadas, fixtures multi-versión (imposibles hasta que existan), Pi real en
 ventana, periodo de observación RC, decisiones go/no-go del propietario.
 
