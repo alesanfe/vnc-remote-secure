@@ -545,9 +545,14 @@ websockify port or `/health/ready` instead.
 - `AUDIO_STREAM_ENABLED=true`, `GAMEPAD_ENABLED=true` in `.env` — both verified
   end-to-end through the edge (WS 101, ffmpeg streaming, virtual device created).
 - gamepad requires: `evdev` pip package (installed `--user` with
-  `--break-system-packages` — PEP 668 host) and `/dev/uinput` access via the
-  `uinput` group: udev rule at `/etc/udev/rules.d/99-uinput.rules`
-  (`KERNEL=="uinput", GROUP="uinput", MODE="0660"`), user `alesanfe` is a member.
+  `--break-system-packages` — PEP 668 host) and `/dev/uinput` access: udev
+  rule at `/etc/udev/rules.d/99-uinput.rules`
+  (`KERNEL=="uinput", OWNER="alesanfe", MODE="0600"`). OWNER-based, not
+  group-based: POSIX supplementary groups are frozen at process spawn, so
+  group-based access silently broke whenever the service was restarted
+  from a shell that predated the group addition (UInputError in
+  gamepad.log, inputs silently dropped). Ownership is checked per-open
+  and works regardless of spawn context.
   Shells spawned before the group add lack it — restart services from a fresh
   login or via `sg uinput -c '...'`.
 - The virtual device (`VNC Remote Virtual Gamepad`) is created on first client
