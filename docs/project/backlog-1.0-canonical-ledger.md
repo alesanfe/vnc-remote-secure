@@ -179,3 +179,17 @@ X-001..012: implementada-por-validar continuo — CI como puerta (ahora honesta
 tras fix harness), tests por bug (practicado este ciclo: cada fix con pin),
 inventario deps, secretos, sync contratos, privacidad, matriz soporte, deuda,
 permisos repo, logs producción, lógica compartida, experiencia upgrade.
+
+
+## Cierre 1.0.0 — 2026-12-08
+
+GA alcanzado: tag firmado `v1.0.0` pusheado (ED25519, firma verificada).
+152/153 suites verdes + consistencia de versión re-verificada verde.
+Evidencias clave: restore byte-idéntico en host limpio (drill DIST/OPS-002),
+pip-audit limpio en el cierre runtime, perf en Pi real 957 rps p95≤12.8ms,
+contratos congelados y compatibles, watchdog drill RTO 21s.
+Decisión go/no-go registrada en docs/project/go-no-go-1.0.0.md —
+auditoría externa aceptada formalmente como riesgo diferido a 1.1.0.
+Pendientes post-1.0 (humanos, no bloquean GA por decisión del propietario):
+OPS-023 validación de runbooks por tercero, UX-013/014 validación con
+usuarios no-desarrolladores, auditoría de seguridad externa (SEC-023..030).
