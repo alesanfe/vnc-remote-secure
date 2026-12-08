@@ -513,8 +513,17 @@ def _controls_injection() -> str:
     pad.btn = gBtn;
     aBtn.addEventListener('click', () => (audio.ws ? audioStop() : audioStart()));
     gBtn.addEventListener('click', () => (pad.ws ? padStop() : padStart()));
-    bar.insertBefore(gBtn, anchor);
-    bar.insertBefore(aBtn, anchor);
+    // The settings button is not a direct child of the bar (noVNC wraps
+    // sections in vcenter divs) — insertBefore on the bar throws
+    // NotFoundError. Element.before() inserts within the anchor's own
+    // parent regardless of nesting.
+    if (anchor) {
+      anchor.before(gBtn);
+      anchor.before(aBtn);
+    } else {
+      bar.appendChild(aBtn);
+      bar.appendChild(gBtn);
+    }
   };
 
   if (document.readyState === 'loading') {
