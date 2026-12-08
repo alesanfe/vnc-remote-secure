@@ -184,7 +184,12 @@ class AudioStreamServer:
             self.ffmpeg_process = await asyncio.create_subprocess_exec(
                 *cmd,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+                # stderr must not be a pipe nobody drains: ffmpeg writes
+                # progress/diagnostics there, the 64 KiB pipe buffer
+                # fills on a long-running capture and ffmpeg wedges on
+                # the write — silent stream death. DEVNULL keeps the
+                # encoder unblocked; failures surface via stdout EOF.
+                stderr=subprocess.DEVNULL,
                 env=child_env,
             )
             if os.name == "nt":

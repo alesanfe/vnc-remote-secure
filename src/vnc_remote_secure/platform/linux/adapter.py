@@ -385,14 +385,20 @@ class LinuxAdapter(PlatformAdapter):
         """Return ffmpeg input args for PulseAudio/ALSA capture."""
         if not device:
             try:
+                # The capture target is the monitor of the default SINK
+                # (what is playing), not the default source: on PipeWire
+                # the default source often already IS a monitor, and
+                # appending ".monitor" then produced a nonexistent
+                # "auto_null.monitor.monitor" — ffmpeg's stream died in
+                # a restart loop while the service broadcast silence.
                 result = run_cmd(
-                    ["pactl", "get-default-source"], capture_output=True, text=True, timeout=5
+                    ["pactl", "get-default-sink"], capture_output=True, text=True, timeout=5
                 )
-                default_source = result.stdout.strip()
-                if default_source:
-                    device = f"{default_source}.monitor"
+                default_sink = result.stdout.strip()
+                if default_sink:
+                    device = default_sink if default_sink.endswith(".monitor") else f"{default_sink}.monitor"
             except Exception as e:
-                logger.debug("PulseAudio default source detection failed: %s", e)
+                logger.debug("PulseAudio default sink detection failed: %s", e)
         if device:
             input_args = ["-f", "pulse", "-i", device]
         else:
