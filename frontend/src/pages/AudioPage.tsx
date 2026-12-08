@@ -18,8 +18,71 @@ export default function AudioPage() {
   const [volume, setVolume] = useState(80);
   const [wsUrl, setWsUrl] = useState<string | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
-  const ctxRef = useRef<AudioContext | null>(null);
-  const gainRef = useRef<GainNode | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const msRef = useRef<MediaSource | null>(null);
+  const sbRef = useRef<SourceBuffer | null>(null);
+  const queueRef = useRef<ArrayBuffer[]>([]);
+  const objUrlRef = useRef<string | null>(null);
+
+  // The WS delivers arbitrary-size slices of a continuous MP3 stream —
+  // decodeAudioData cannot parse partial frames (it needs a complete
+  // file), so every chunk used to be dropped in silence. MSE takes the
+  // raw stream as-is: the browser pipeline handles MP3 frame alignment
+  // and gapless playback.
+  const flushQueue = () => {
+    const sb = sbRef.current;
+    if (!sb || sb.updating) return;
+    const chunk = queueRef.current.shift();
+    if (!chunk) return;
+    try {
+      sb.appendBuffer(chunk);
+    } catch {
+      // QuotaExceeded or transient state — drop the chunk rather than
+      // wedge the pipeline; live audio tolerates a gap better than a
+      // stall.
+    }
+  };
+
+  // Live streams never end — without pruning, the SourceBuffer grows
+  // until the browser kills the tab. Keep at most ~30s behind the
+  // playhead; sequence mode timestamps append monotonically.
+  const pruneBuffer = () => {
+    const sb = sbRef.current;
+    const audio = audioRef.current;
+    if (!sb || sb.updating || !audio) return;
+    try {
+      if (sb.buffered.length > 0) {
+        const behind = audio.currentTime - sb.buffered.start(0);
+        if (behind > 30) {
+          sb.remove(sb.buffered.start(0), audio.currentTime - 10);
+        }
+      }
+    } catch {
+      /* pruning is best-effort */
+    }
+  };
+
+  const teardownMedia = () => {
+    queueRef.current = [];
+    sbRef.current = null;
+    if (msRef.current) {
+      try {
+        if (msRef.current.readyState === 'open') msRef.current.endOfStream();
+      } catch {
+        /* already closed */
+      }
+      msRef.current = null;
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.removeAttribute('src');
+      audioRef.current.load();
+    }
+    if (objUrlRef.current) {
+      URL.revokeObjectURL(objUrlRef.current);
+      objUrlRef.current = null;
+    }
+  };
 
   useEffect(() => {
     api
@@ -34,16 +97,12 @@ export default function AudioPage() {
     return () => {
       wsRef.current?.close();
       wsRef.current = null;
-      // Browsers cap AudioContext instances (~6) — a leaked ctx
-      // per /audio visit eventually breaks every audio surface.
-      void ctxRef.current?.close().catch(() => {});
-      ctxRef.current = null;
-      gainRef.current = null;
+      teardownMedia();
     };
   }, []);
 
   useEffect(() => {
-    if (gainRef.current) gainRef.current.gain.value = volume / 100;
+    if (audioRef.current) audioRef.current.volume = volume / 100;
   }, [volume]);
 
   const connect = async () => {
@@ -51,16 +110,40 @@ export default function AudioPage() {
     setState('connecting');
     setInfo(t('audio.connectingTo', { url: wsUrl }));
     try {
-      if (!ctxRef.current) {
-        const AC =
-          window.AudioContext ??
-          (window as unknown as { webkitAudioContext: typeof AudioContext })
-            .webkitAudioContext;
-        ctxRef.current = new AC();
-        gainRef.current = ctxRef.current.createGain();
-        gainRef.current.connect(ctxRef.current.destination);
-        gainRef.current.gain.value = volume / 100;
+      if (!MediaSource.isTypeSupported('audio/mpeg')) {
+        setState('error');
+        setInfo(t('audio.error.conn'));
+        return;
       }
+      teardownMedia();
+      const ms = new MediaSource();
+      msRef.current = ms;
+      const audio = new Audio();
+      audioRef.current = audio;
+      audio.volume = volume / 100;
+      const objUrl = URL.createObjectURL(ms);
+      objUrlRef.current = objUrl;
+      audio.src = objUrl;
+      ms.addEventListener('sourceopen', () => {
+        if (msRef.current !== ms) return;
+        try {
+          const sb = ms.addSourceBuffer('audio/mpeg');
+          sb.mode = 'sequence';
+          sbRef.current = sb;
+          sb.addEventListener('updateend', () => {
+            pruneBuffer();
+            flushQueue();
+          });
+          flushQueue();
+          void audio.play().catch(() => {
+            // Autoplay policy — Connect is a user gesture so this
+            // should not fire, but never wedge the pipeline on it.
+          });
+        } catch {
+          setState('error');
+        }
+      });
+
       const ws = new WebSocket(wsUrl);
       ws.binaryType = 'arraybuffer';
       wsRef.current = ws;
@@ -69,7 +152,7 @@ export default function AudioPage() {
         setState('connected');
         setInfo(t('audio.receiving'));
       };
-      ws.onmessage = async (event) => {
+      ws.onmessage = (event) => {
         if (typeof event.data === 'string') {
           try {
             const msg = JSON.parse(event.data);
@@ -87,15 +170,8 @@ export default function AudioPage() {
           }
           return;
         }
-        try {
-          const buf = await ctxRef.current!.decodeAudioData(event.data);
-          const src = ctxRef.current!.createBufferSource();
-          src.buffer = buf;
-          src.connect(gainRef.current!);
-          src.start();
-        } catch {
-          /* decodeAudioData fails on partial frames — ignore */
-        }
+        queueRef.current.push(event.data as ArrayBuffer);
+        flushQueue();
       };
       ws.onerror = () => {
         setState('error');
@@ -105,6 +181,7 @@ export default function AudioPage() {
         setState('disconnected');
         setInfo(t('audio.closed'));
         wsRef.current = null;
+        teardownMedia();
       };
     } catch (e) {
       setState('error');
@@ -117,6 +194,7 @@ export default function AudioPage() {
   const disconnect = () => {
     wsRef.current?.close();
     wsRef.current = null;
+    teardownMedia();
     setState('disconnected');
   };
 
