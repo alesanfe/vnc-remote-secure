@@ -496,7 +496,15 @@ def _controls_injection() -> str:
   };
 
   // ---- Gamepad toggle: poll the local pad, forward over /gamepad/ ----
-  const pad = { ws: null, raf: 0, prev: [], btn: null, index: null };
+  // Server-side flood protection closes the client beyond 240
+  // events/s — and requestAnimationFrame runs at the MONITOR's refresh
+  // rate: 4 axes at a 144 Hz display is ~576 events/s, so the server
+  // dropped the toggle seconds after enabling it. Send button edges
+  // only, axes only when they move past analog jitter, and cap the
+  // axis rate well under the limit.
+  const AXIS_MIN_INTERVAL = 33;  // ms — 30 Hz worst case, plenty for gaming
+  const AXIS_EPSILON = 0.02;     // below this the stick is just jittering
+  const pad = { ws: null, raf: 0, prev: [], axes: [], lastAxisSend: 0, btn: null, index: null };
   const padStop = () => {
     if (pad.raf) cancelAnimationFrame(pad.raf);
     pad.raf = 0;
@@ -516,9 +524,22 @@ def _controls_injection() -> str:
           ws.send(JSON.stringify({ type: 'button', button: 'button_' + i, value: v }));
         }
       });
-      gp.axes.forEach((a, i) => {
-        ws.send(JSON.stringify({ type: 'axis', axis: 'axis_' + i, value: a }));
-      });
+      const now = performance.now();
+      if (now - pad.lastAxisSend >= AXIS_MIN_INTERVAL) {
+        let dirty = false;
+        gp.axes.forEach((a, i) => {
+          if (pad.axes[i] === undefined || Math.abs(a - pad.axes[i]) > AXIS_EPSILON) {
+            pad.axes[i] = a;
+            dirty = true;
+          }
+        });
+        if (dirty) {
+          pad.lastAxisSend = now;
+          gp.axes.forEach((a, i) => {
+            ws.send(JSON.stringify({ type: 'axis', axis: 'axis_' + i, value: a }));
+          });
+        }
+      }
     }
     pad.raf = requestAnimationFrame(padPoll);
   };

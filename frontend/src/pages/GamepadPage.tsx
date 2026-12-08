@@ -29,6 +29,8 @@ export default function GamepadPage() {
   const wsRef = useRef<WebSocket | null>(null);
   const padIndexRef = useRef<number | null>(null);
   const prevButtons = useRef<Record<number, number>>({});
+  const lastAxes = useRef<Record<number, number>>({});
+  const lastAxisSend = useRef(0);
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -83,23 +85,34 @@ export default function GamepadPage() {
           }
         });
         setButtons(pad.buttons.map((b) => b.pressed));
+        // Server flood protection closes beyond 240 events/s — and
+        // requestAnimationFrame follows the MONITOR refresh rate: 4
+        // axes at 144 Hz is ~576 events/s, killing the session seconds
+        // after connect. Cap axis sends at 30 Hz and only when they
+        // move past analog jitter. Visual state still updates per frame.
         const a = pad.axes;
+        const now = performance.now();
+        if (now - lastAxisSend.current >= 33) {
+          let dirty = false;
+          a.forEach((v, i) => {
+            if (lastAxes.current[i] === undefined || Math.abs(v - lastAxes.current[i]) > 0.02) {
+              lastAxes.current[i] = v;
+              dirty = true;
+            }
+          });
+          if (dirty) {
+            lastAxisSend.current = now;
+            a.forEach((v, i) => {
+              ws.send(
+                JSON.stringify({ type: 'axis', axis: `axis_${i}`, value: v }),
+              );
+            });
+          }
+        }
         if (a.length >= 2) {
-          ws.send(
-            JSON.stringify({ type: 'axis', axis: 'axis_0', value: a[0] }),
-          );
-          ws.send(
-            JSON.stringify({ type: 'axis', axis: 'axis_1', value: a[1] }),
-          );
           setSticks((s) => ({ ...s, l: [a[0], a[1]] }));
         }
         if (a.length >= 4) {
-          ws.send(
-            JSON.stringify({ type: 'axis', axis: 'axis_2', value: a[2] }),
-          );
-          ws.send(
-            JSON.stringify({ type: 'axis', axis: 'axis_3', value: a[3] }),
-          );
           setSticks((s) => ({ ...s, r: [a[2], a[3]] }));
         }
       }
