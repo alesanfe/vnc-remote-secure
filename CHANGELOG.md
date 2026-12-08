@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.0.0-rc.1] - 2026-12-08
+## [1.0.0] - 2026-12-08
 
-Release candidate. All automatable backlog items for 1.0.0 are complete;
+First stable release. Release candidate v1.0.0-rc.1 certified these exact bits; promoted unchanged. All automatable backlog items for 1.0.0 are complete;
 remaining gates are human/external by definition — see
 docs/project/go-no-go-1.0.0.md for the decision record.
 
@@ -23,7 +23,7 @@ docs/project/go-no-go-1.0.0.md for the decision record.
 - Migration guide 0.x→1.0 (docs/migration/0.x-to-1.0.md) with
   rollback and format-stability guarantees.
 - Go/no-go dossier consolidating every release-gate criterion with
-  its evidence (RC-030 input).
+  its evidence (RC-030/GA-001 — decision recorded in docs/project/go-no-go-1.0.0.md).
 
 ## [0.5.0] - 2026-12-08
 

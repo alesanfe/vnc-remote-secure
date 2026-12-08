@@ -58,9 +58,17 @@ Options for the owner:
 ## Decision record (fill at go/no-go)
 
 ```
-decision:      go / no-go
-decided_by:    
-date:          
-risk_accepted: (external audit — yes/no, expiry)
-notes:
+decision:      go
+decided_by:    Alejandro Santiago Félix (owner)
+date:          2026-12-08
+risk_accepted: external security audit — yes; formally deferred to the
+               1.1.0 milestone or any internet-facing expansion beyond
+               the current reverse-proxy+Authelia edge, whichever first
+notes:         Owner directive after the audit gap was reported as
+               blocked-external with the audit package ready
+               (docs/security/audit-package.md). Compensating controls
+               in force: bandit 0 findings, fuzz round, ASVS-L2
+               checklist, fault-injection + property tests, pip-audit
+               clean on the runtime closure, edge auth via Authelia,
+               TLS terminated at nginx.
 ```
