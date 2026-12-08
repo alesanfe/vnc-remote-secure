@@ -1,0 +1,6531 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Secure browser-based remote access — docs">
+      
+      
+      
+      
+        <link rel="prev" href="../failure-modes/">
+      
+      
+        <link rel="next" href="../systemd-hardening/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Configuration Guide - VNC Remote Secure</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#configuration-guide" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="VNC Remote Secure" class="md-header__button md-logo" aria-label="VNC Remote Secure" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            VNC Remote Secure
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Configuration Guide
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/alesanfe/vnc-remote-secure" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="VNC Remote Secure" class="md-nav__button md-logo" aria-label="VNC Remote Secure" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    VNC Remote Secure
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/alesanfe/vnc-remote-secure" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Installation
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation guide (DOC-002)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/linux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🚀 Quick Start Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/windows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/docker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Docker Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/compatibility-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility matrix (PKG-009)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/dns-providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DNS providers (ADM-005)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/forward-auth/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forward-auth / edge IdP integration (IAM-001/002)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/upgrade/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Upgrade Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation/uninstall/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Uninstall
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🌐 Getting Started Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/desktop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Desktop Access (noVNC)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/terminal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web Terminal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/sessions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Temporary shared sessions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/session-semantics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ephemeral session semantics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/audio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audio Streaming
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/gamepad/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Gamepad Support
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/health/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health API Endpoint
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/administration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Administration guide (DOC-003)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/reverse-proxy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reverse proxy guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/privacy-retention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privacy and data retention
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/production-hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Production hardening checklist
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Troubleshooting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/troubleshooting-by-symptom/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting by symptom (DOC-005)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations runbook
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations runbook
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/incident-response/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Incident Response Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/backup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backup, verify and restore — operational contract (REL-009)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/recovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recovery and rollback
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/drills/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recovery &amp; Resilience Drills
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/slo/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Service Level Objectives — SLI/SLO, RPO/RTO
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/monitoring/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring Runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/health-semantics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Health semantics — REL-001 canonical definitions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/certificates/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook: certificate failure (OPS-002)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/vnc-failure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook: VNC service failure (OPS-003)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/novnc-terminal-failure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook: noVNC / terminal failure (OPS-004)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/authelia-failure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook: Authelia / edge IdP failure (OPS-001)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/disk-full/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Runbook: disk full (OPS-005)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/release/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release engineering procedure (REL-011)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../runbook/postmortem-template/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Postmortem — ()
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Security
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security guide (DOC-004)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../THREAT_MODEL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Threat Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/external-review-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    External security review — scope document (TD-17 / SEC-002)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/external-audit-scope/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    External Security Audit — Scope &amp; Evidence Package
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/audit-package/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit preparation package (SEC-002)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/pre-audit-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Pre-Audit Security Verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/asvs-l2-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OWASP ASVS 4.0.3 — Nivel 2: evaluación de cumplimiento
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/audit-events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Audit Event Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/ossf-baseline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenSSF Best Practices — Self-Assessment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/mutation-baseline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mutation testing baseline — clasificación de supervivientes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/risk-register/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Risk Register
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../security/privacy-inventory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privacy &amp; data minimization (HARD-004)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture — entry point
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../components/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Structure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trust-boundaries/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Trust boundaries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../security-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    🔒 Security Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../failure-modes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Failure Modes Matrix (Release It! style)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Guide
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📋 Configuration Files
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📋 Configuration Files">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#primary-configuration-env" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Primary Configuration: .env
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#precedence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Precedence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#configuration-structure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration Structure
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#new-modular-architecture-features" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🆕 New Modular Architecture Features
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🆕 New Modular Architecture Features">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#enhanced-logging-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enhanced Logging System
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#advanced-input-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced Input Validation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#graceful-process-management" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Graceful Process Management
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#error-handling-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error Handling &amp; Recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#enhanced-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enhanced Security
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#core-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔧 Core Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔧 Core Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#network-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ssltls-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🌐 SSL/TLS Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🌐 SSL/TLS Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#basic-ssl-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Basic SSL Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ssl-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SSL Options
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#vnc-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🖥️ VNC Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🖥️ VNC Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#display-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Display Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#vnc-file-paths" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        VNC File Paths
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔐 Security Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔐 Security Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fail2ban-protection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fail2ban Protection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#internal-healthmetrics-service-user_ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Internal health/metrics service (user_ui)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📊 Monitoring Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📊 Monitoring Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metrics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#health-monitoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Health Monitoring
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notifications-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📢 Notifications Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📢 Notifications Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#discord-notifications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discord Notifications
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#generic-webhook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Generic Webhook
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#email-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Email Alerts
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#advanced-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🛠️ Advanced Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🛠️ Advanced Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#logging" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Logging
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#system-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System Behavior
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔧 Environment Variables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔧 Environment Variables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#runtime-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime Variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#path-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Path Variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📝 Configuration Examples
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📝 Configuration Examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#basic-setup-http-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Basic Setup (HTTP Only)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#production-setup-ssl-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Production Setup (SSL + Security)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#development-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Development Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔍 Configuration Validation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔍 Configuration Validation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#common-validation-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Common Validation Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Common Validation Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#missing-authentication-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Missing Authentication Variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#invalid-domain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Invalid Domain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port-conflicts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Port Conflicts
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔄 Configuration Updates
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔄 Configuration Updates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#hot-reload" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hot Reload
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#full-reconfiguration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full Reconfiguration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📚 Configuration Reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📚 Configuration Reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#variable-categories" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Variable Categories
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#default-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Default Values
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#complete-variable-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📚 Complete Variable Reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📚 Complete Variable Reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#authentication-secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication &amp; Secrets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#network-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network &amp; Ports
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bind-hosts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bind Hosts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls-ssl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS / SSL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#security-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security Policy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#services-features" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Services &amp; Features
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#monitoring-operations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monitoring &amp; Operations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#internal-advanced" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Internal / Advanced
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-help" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🆘 Configuration Help
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🆘 Configuration Help">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#getting-help" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Getting Help
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../systemd-hardening/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Systemd hardening evaluation (HARD-001/002/003)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../catalog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Service &amp; Component Catalog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adapter-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Platform adapter contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compatibility-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Linux / Windows compatibility matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../windows-session-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Windows session architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Threat Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DATA_MODEL/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data Model — VNC Remote Secure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../RECORDING_FORMAT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    .vrsrec Recording Format (v1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API & CLI reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API & CLI reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/cli-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cli reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/parity-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parity matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../policies/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policies
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_9" id="__nav_9_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Policies
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policies/api-versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API compatibility policy (ADM-007)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policies/cli-compatibility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI compatibility policy (ADM-008)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policies/cli-exit-codes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI exit codes — frozen contract (FREEZE-002)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../policies/deprecation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deprecation policy (BASE-018)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DEPRECATION/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deprecations — vnc-remote-secure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../migration/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_10" id="__nav_10_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../migration/0.2-to-0.3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration guide: v0.2.0 → v0.3.0 (REL-010/REL-011)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../decisions/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../operations/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_12" id="__nav_12_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../GOVERNANCE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Governance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../OPERATIONS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../QUALITY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quality Attribute Priorities &amp; Budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../MATURITY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Maturity Model — Self-Assessment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../REQUIREMENTS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Requirements — VNC Remote Secure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../FEATURE_FLAGS/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Feature &amp; Toggle Registry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../DEPENDENCIES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dependencies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../TECH_DEBT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Technical Debt Register
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../PRIVACY/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privacy — VNC Remote Secure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_13" >
+        
+          
+          <label class="md-nav__link" for="__nav_13" id="__nav_13_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_13_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_13">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Development
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer documentation (DOC-006)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/development-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Development Setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release Process
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/release-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Release checklist
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/code-review-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code Review Checklist
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/ui-ux/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UI/UX conventions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../developer/adding-platform-support/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding Platform Support
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📋 Configuration Files
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📋 Configuration Files">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#primary-configuration-env" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Primary Configuration: .env
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#precedence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Precedence
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#configuration-structure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration Structure
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#new-modular-architecture-features" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🆕 New Modular Architecture Features
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🆕 New Modular Architecture Features">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#enhanced-logging-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enhanced Logging System
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#advanced-input-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced Input Validation
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#graceful-process-management" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Graceful Process Management
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#error-handling-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error Handling &amp; Recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#enhanced-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Enhanced Security
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#core-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔧 Core Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔧 Core Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#network-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ssltls-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🌐 SSL/TLS Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🌐 SSL/TLS Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#basic-ssl-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Basic SSL Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ssl-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        SSL Options
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#vnc-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🖥️ VNC Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🖥️ VNC Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#display-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Display Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#vnc-file-paths" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        VNC File Paths
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔐 Security Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔐 Security Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#fail2ban-protection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fail2ban Protection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#internal-healthmetrics-service-user_ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Internal health/metrics service (user_ui)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#monitoring-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📊 Monitoring Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📊 Monitoring Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metrics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#health-monitoring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Health Monitoring
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#notifications-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📢 Notifications Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📢 Notifications Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#discord-notifications" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Discord Notifications
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#generic-webhook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Generic Webhook
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#email-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Email Alerts
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#advanced-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🛠️ Advanced Configuration
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🛠️ Advanced Configuration">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#logging" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Logging
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#system-behavior" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        System Behavior
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔧 Environment Variables
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔧 Environment Variables">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#runtime-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime Variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#path-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Path Variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📝 Configuration Examples
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📝 Configuration Examples">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#basic-setup-http-only" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Basic Setup (HTTP Only)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#production-setup-ssl-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Production Setup (SSL + Security)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#development-setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Development Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-validation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔍 Configuration Validation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔍 Configuration Validation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-configuration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Check Configuration
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#common-validation-issues" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Common Validation Issues
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Common Validation Issues">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#missing-authentication-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Missing Authentication Variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#invalid-domain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Invalid Domain
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port-conflicts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Port Conflicts
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-updates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🔄 Configuration Updates
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🔄 Configuration Updates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#hot-reload" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hot Reload
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#full-reconfiguration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Full Reconfiguration
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📚 Configuration Reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📚 Configuration Reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#variable-categories" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Variable Categories
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#default-values" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Default Values
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#complete-variable-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        📚 Complete Variable Reference
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="📚 Complete Variable Reference">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#authentication-secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication &amp; Secrets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#network-ports" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Network &amp; Ports
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bind-hosts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bind Hosts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#tls-ssl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        TLS / SSL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#security-policy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security Policy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#services-features" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Services &amp; Features
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#monitoring-operations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monitoring &amp; Operations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#internal-advanced" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Internal / Advanced
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-help" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🆘 Configuration Help
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="🆘 Configuration Help">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#getting-help" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Getting Help
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+    
+      
+    
+    <a href="https://github.com/alesanfe/vnc-remote-secure/raw/master/docs/architecture/configuration.md" title="View source of this page" class="md-content__button md-icon">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M17 18c.56 0 1 .44 1 1s-.44 1-1 1-1-.44-1-1 .44-1 1-1m0-3c-2.73 0-5.06 1.66-6 4 .94 2.34 3.27 4 6 4s5.06-1.66 6-4c-.94-2.34-3.27-4-6-4m0 6.5a2.5 2.5 0 0 1-2.5-2.5 2.5 2.5 0 0 1 2.5-2.5 2.5 2.5 0 0 1 2.5 2.5 2.5 2.5 0 0 1-2.5 2.5M9.27 20H6V4h7v5h5v4.07c.7.08 1.36.25 2 .49V8l-6-6H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4.5a8.2 8.2 0 0 1-1.23-2"/></svg>
+    </a>
+  
+
+
+<h1 id="configuration-guide">Configuration Guide<a class="headerlink" href="#configuration-guide" title="Permanent link">&para;</a></h1>
+<p>Complete reference for all configuration options in VNC Remote Secure.</p>
+<h2 id="configuration-files">📋 Configuration Files<a class="headerlink" href="#configuration-files" title="Permanent link">&para;</a></h2>
+<h3 id="primary-configuration-env">Primary Configuration: <code>.env</code><a class="headerlink" href="#primary-configuration-env" title="Permanent link">&para;</a></h3>
+<p>The main configuration file is <code>.env</code> in the project root. Copy from the example:</p>
+<pre><code class="language-bash">cp .env.example .env
+</code></pre>
+<h3 id="precedence">Precedence<a class="headerlink" href="#precedence" title="Permanent link">&para;</a></h3>
+<p>When several sources define the same variable, highest wins:</p>
+<ol>
+<li><strong>Real environment</strong> (process env / <code>EnvironmentFile=</code> from systemd)</li>
+<li><strong>Project <code>.env</code></strong> (<code>&lt;project_root&gt;/.env</code>)</li>
+<li><strong>System <code>config.env</code></strong> (<code>/etc/vnc-remote-secure/config.env</code> on
+   Linux, <code>%ProgramData%\VncRemoteSecure\config.env</code> on Windows) —
+   the file the packaged installer writes</li>
+<li><strong>Platform defaults</strong> (<code>src/vnc_remote_secure/config/defaults/</code>)</li>
+</ol>
+<p><code>vnc-remote secrets rotate</code> and recovery-code consumption persist to
+whichever file already defines the key (system <code>config.env</code> wins over
+the project <code>.env</code> when both contain it).</p>
+<h3 id="configuration-structure">Configuration Structure<a class="headerlink" href="#configuration-structure" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># ============================================================================
+# AUTHENTICATION VARIABLES (set for production; auto-generated if empty)
+# ============================================================================
+
+# Password for Web Terminal access
+TTYD_PASSWD=&quot;your-strong-password&quot;
+
+# ============================================================================
+# OPTIONAL VARIABLES
+# ============================================================================
+
+# User configuration
+TEMP_USER=remote
+TEMP_USER_PASS=&quot;your-strong-password&quot;
+
+# Network configuration
+NOVNC_PORT=6080
+TTYD_PORT=5000
+VNC_PORT=5901
+
+# SSL/TLS configuration
+NGINX_ENABLED=true
+DUCK_DOMAIN=your-domain.duckdns.org
+EMAIL=your-email@your-domain.duckdns.org
+
+# VNC configuration
+VNC_DISPLAY=:1
+VNC_GEOMETRY=1280x720
+VNC_DEPTH=24
+VNC_PASSWORD=&quot;your-strong-password&quot;
+
+# Advanced options
+LOG_LEVEL=INFO
+VERBOSE=false
+
+# ============================================================================
+# NEW MODULAR ARCHITECTURE OPTIONS (modular architecture)
+# ============================================================================
+
+# Error handling configuration
+AUTO_RESTART=false          # Auto-restart failed services (watchdog)
+
+VERBOSE=false
+</code></pre>
+<h2 id="new-modular-architecture-features">🆕 New Modular Architecture Features<a class="headerlink" href="#new-modular-architecture-features" title="Permanent link">&para;</a></h2>
+<h3 id="enhanced-logging-system">Enhanced Logging System<a class="headerlink" href="#enhanced-logging-system" title="Permanent link">&para;</a></h3>
+<p>The new modular architecture includes a structured logging system with multiple levels:</p>
+<pre><code class="language-bash"># Logging levels: DEBUG, INFO, WARN, ERROR, FATAL (WARNING/CRITICAL accepted as aliases)
+LOG_LEVEL=INFO              # Default logging level
+</code></pre>
+<p><strong>Features:</strong>
+- Multi-level logging with colors and timestamps
+- File logging support
+- Component-specific logging
+- Performance and security event logging</p>
+<h3 id="advanced-input-validation">Advanced Input Validation<a class="headerlink" href="#advanced-input-validation" title="Permanent link">&para;</a></h3>
+<p>Comprehensive validation system for all user inputs, enforced by <code>vnc-remote
+doctor</code> / <code>validate_config</code> at startup.</p>
+<p><strong>Validated Inputs:</strong>
+- <strong>Passwords</strong>: Minimum 8 chars, complexity requirements, weak password detection
+- <strong>Ports</strong>: Range validation (1-65535), privilege warnings
+- <strong>Domains</strong>: Format validation, localhost warnings
+- <strong>Emails</strong>: Format validation, domain blacklist
+- <strong>Usernames</strong>: Reserved name checking, format validation</p>
+<h3 id="graceful-process-management">Graceful Process Management<a class="headerlink" href="#graceful-process-management" title="Permanent link">&para;</a></h3>
+<p>Process termination uses SIGTERM ? SIGKILL progression with internal
+timeouts. Service-specific recovery actions and user process isolation
+are handled by the lifecycle modules in <code>src/vnc_remote_secure/core/</code>
+(<code>lifecycle.py</code>, <code>service_manager.py</code>).</p>
+<p><strong>Features:</strong>
+- Timeout-based termination with SIGTERM → SIGKILL progression
+- User process isolation and cleanup
+- Service-specific recovery actions
+- Network resource cleanup</p>
+<h3 id="error-handling-recovery">Error Handling &amp; Recovery<a class="headerlink" href="#error-handling-recovery" title="Permanent link">&para;</a></h3>
+<p>Automatic error recovery with retry mechanisms:</p>
+<pre><code class="language-bash">AUTO_RESTART=false          # Auto-restart failed services
+</code></pre>
+<p><strong>Features:</strong>
+- Error pattern detection and tracking
+- Automatic retry with exponential backoff
+- Service-specific recovery actions
+- Error statistics and reporting</p>
+<h3 id="enhanced-security">Enhanced Security<a class="headerlink" href="#enhanced-security" title="Permanent link">&para;</a></h3>
+<p>Improved security features:</p>
+<p><strong>Features:</strong>
+- Automatic user process cleanup on exit
+- Temporary file cleanup
+- Network resource cleanup
+- SSL certificate permission management</p>
+<h2 id="core-configuration">🔧 Core Configuration<a class="headerlink" href="#core-configuration" title="Permanent link">&para;</a></h2>
+<h3 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Web Terminal authentication
+TTYD_PASSWD=&quot;your-strong-password&quot;
+TTYD_USERNAME=  # Default: current user on Linux, 'admin' on Windows; leave empty for OS default
+
+# VNC authentication
+VNC_PASSWORD=&quot;your-strong-password&quot;
+
+# Temporary user for remote sessions
+TEMP_USER=remote
+TEMP_USER_PASS=&quot;your-strong-password&quot;
+</code></pre>
+<p><strong>Security Notes:</strong>
+- Use strong passwords (8+ characters minimum, mixed case, numbers, symbols)
+- Change default passwords before first use
+- Consider using password managers</p>
+<h3 id="network-configuration">Network Configuration<a class="headerlink" href="#network-configuration" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Service ports
+NOVNC_PORT=6080      # noVNC web interface
+TTYD_PORT=5000       # Web Terminal interface
+VNC_PORT=5901        # VNC server port (5901 on Linux, 5900 on Windows)
+
+# Nginx reverse proxy
+NGINX_ENABLED=true
+NGINX_HTTP_PORT=80
+NGINX_HTTPS_PORT=443
+</code></pre>
+<p><strong>Port Guidelines:</strong>
+- Use ports above 1024 to avoid conflicts
+- Ensure ports are not blocked by firewall
+- Consider using non-standard ports for additional security</p>
+<h2 id="ssltls-configuration">🌐 SSL/TLS Configuration<a class="headerlink" href="#ssltls-configuration" title="Permanent link">&para;</a></h2>
+<h3 id="basic-ssl-setup">Basic SSL Setup<a class="headerlink" href="#basic-ssl-setup" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Domain for SSL certificate
+DUCK_DOMAIN=your-domain.duckdns.org
+
+# Email for Let's Encrypt
+EMAIL=your-email@your-domain.duckdns.org
+
+# Certificate and key paths (optional — defaults to the canonical ssl dir)
+SSL_CERT=
+SSL_KEY=
+</code></pre>
+<h3 id="ssl-options">SSL Options<a class="headerlink" href="#ssl-options" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Enable TLS for the current session (default: true when certificates are configured).
+# Set to false to force plain HTTP/WS even if SSL_CERT/SSL_KEY are set.
+TLS_ENABLED=true
+
+# SSL protocols (recommended defaults)
+# TLSv1.2 TLSv1.3 configured automatically
+</code></pre>
+<p><strong>SSL Requirements:</strong>
+- Domain name pointing to your Raspberry Pi
+- Port 80 accessible for certificate validation
+- Valid email address for certificate notifications</p>
+<h2 id="vnc-configuration">🖥️ VNC Configuration<a class="headerlink" href="#vnc-configuration" title="Permanent link">&para;</a></h2>
+<h3 id="display-settings">Display Settings<a class="headerlink" href="#display-settings" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># VNC display number
+VNC_DISPLAY=:1
+
+# Screen resolution
+VNC_GEOMETRY=1280x720  # Common options: 1280x720, 1920x1080, 2560x1440
+
+# Color depth
+VNC_DEPTH=24  # Options: 8, 16, 24, 32
+</code></pre>
+<h3 id="vnc-file-paths">VNC File Paths<a class="headerlink" href="#vnc-file-paths" title="Permanent link">&para;</a></h3>
+<p>The noVNC web assets are served from the system noVNC install path
+(<code>/usr/share/novnc/</code>); the launcher discovers <code>vnc.html</code>/<code>index.html</code>
+at runtime, so no explicit path variables are required.</p>
+<p><strong>Performance Tips:</strong>
+- Lower resolution for better performance on slow connections
+- 16-bit color depth for bandwidth-constrained environments
+- Higher resolution for better desktop experience</p>
+<h2 id="security-configuration">🔐 Security Configuration<a class="headerlink" href="#security-configuration" title="Permanent link">&para;</a></h2>
+<h3 id="fail2ban-protection">Fail2ban Protection<a class="headerlink" href="#fail2ban-protection" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Enable Fail2ban
+FAIL2BAN_ENABLED=true
+
+# Fail2ban settings
+FAIL2BAN_MAX_RETRY=5          # Max failed attempts
+FAIL2BAN_FINDTIME=600         # Time window (10 minutes)
+FAIL2BAN_BANTIME=3600         # Ban duration (1 hour)
+</code></pre>
+<h3 id="internal-healthmetrics-service-user_ui">Internal health/metrics service (<code>user_ui</code>)<a class="headerlink" href="#internal-healthmetrics-service-user_ui" title="Permanent link">&para;</a></h3>
+<p>Despite the historical name, <code>user_ui</code> serves no UI: it is the
+machine-facing health/metrics/audit service (a FastAPI app,
+<code>backend/health_app.py</code>, entered via <code>web/application.py</code>). All
+browser-facing UI is the React SPA served by the portal.</p>
+<pre><code class="language-bash"># Enable the internal health/metrics service
+USER_UI_ENABLED=false
+
+# Service settings
+USER_UI_PORT=8081
+USER_UI_PASSWORD=&quot;your-strong-password&quot;  # Legacy credential name; still validated by validate_config
+
+# Session/token signing secret (historical name — Flask is no longer used)
+FLASK_SECRET_KEY=  # Generate with: python3 -c &quot;import secrets; print(secrets.token_hex(32))&quot;
+</code></pre>
+<h2 id="monitoring-configuration">📊 Monitoring Configuration<a class="headerlink" href="#monitoring-configuration" title="Permanent link">&para;</a></h2>
+<h3 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h3>
+<p>The health server exposes Prometheus-format metrics at <code>/metrics</code> on
+the health port (no separate Prometheus/Grafana daemons are managed —
+external stacks can scrape that endpoint).</p>
+<h3 id="health-monitoring">Health Monitoring<a class="headerlink" href="#health-monitoring" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Watchdog: periodic service liveness checks inside
+# `vnc-remote service --run` / `start --foreground`
+HEALTHCHECK_ENABLED=true
+HEALTHCHECK_INTERVAL=30  # seconds
+
+# Auto-restart dead services via the watchdog
+AUTO_RESTART=false
+</code></pre>
+<h2 id="notifications-configuration">📢 Notifications Configuration<a class="headerlink" href="#notifications-configuration" title="Permanent link">&para;</a></h2>
+<p>Alerts are dispatched by the service manager (<code>monitoring/alerts.py</code>)
+on start failures and watchdog transitions when <code>ALERTS_ENABLED=true</code>.
+All configured channels are tried; each is best-effort.</p>
+<h3 id="discord-notifications">Discord Notifications<a class="headerlink" href="#discord-notifications" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Enable alert dispatch
+ALERTS_ENABLED=true
+
+# Enable the Discord channel
+DISCORD_ENABLED=false
+
+# Discord webhook
+DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/your-webhook-token-here
+</code></pre>
+<h3 id="generic-webhook">Generic Webhook<a class="headerlink" href="#generic-webhook" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># POSTs a JSON payload to any HTTP endpoint
+ALERT_WEBHOOK_URL=
+</code></pre>
+<h3 id="email-alerts">Email Alerts<a class="headerlink" href="#email-alerts" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Email channel settings
+ALERT_EMAIL_TO=your-email@your-domain.duckdns.org
+ALERT_EMAIL_FROM=vnc-remote-secure@localhost
+ALERT_SMTP_SERVER=127.0.0.1:587
+ALERT_SMTP_USER=
+ALERT_SMTP_PASS=
+</code></pre>
+<h2 id="advanced-configuration">🛠️ Advanced Configuration<a class="headerlink" href="#advanced-configuration" title="Permanent link">&para;</a></h2>
+<h3 id="logging">Logging<a class="headerlink" href="#logging" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Log level (DEBUG, INFO, WARN, ERROR, FATAL; WARNING/CRITICAL accepted as aliases)
+LOG_LEVEL=INFO
+
+# Verbose output
+VERBOSE=false
+
+# Log directory override (optional — empty uses the canonical
+# platform locations: /var/log/vnc-remote-secure, XDG state dir,
+# or %ProgramData%\VncRemoteSecure\logs on elevated Windows /
+# %LOCALAPPDATA%\VncRemoteSecure\logs otherwise — AppData\LocalLow
+# instead when running under a Store/MSIX-packaged Python, which
+# virtualizes LocalAppData per package)
+LOG_DIR=
+</code></pre>
+<h3 id="system-behavior">System Behavior<a class="headerlink" href="#system-behavior" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Keep temporary user on exit
+KEEP_TEMP_USER=false
+</code></pre>
+<h2 id="environment-variables">🔧 Environment Variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>
+<h3 id="runtime-variables">Runtime Variables<a class="headerlink" href="#runtime-variables" title="Permanent link">&para;</a></h3>
+<p>These are set automatically by the script:</p>
+<pre><code class="language-bash"># TLS status (do not modify manually)
+TLS_ENABLED=true
+
+# System detection (automatic)
+ARCH=arm64  # or armhf, amd64
+OS=raspios  # or ubuntu, debian
+</code></pre>
+<h3 id="path-variables">Path Variables<a class="headerlink" href="#path-variables" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Script directories
+SCRIPT_DIR=/path/to/src
+PROJECT_DIR=/path/to/project
+</code></pre>
+<h2 id="configuration-examples">📝 Configuration Examples<a class="headerlink" href="#configuration-examples" title="Permanent link">&para;</a></h2>
+<h3 id="basic-setup-http-only">Basic Setup (HTTP Only)<a class="headerlink" href="#basic-setup-http-only" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Set for production; if empty, strong passwords are auto-generated
+TTYD_PASSWD=&quot;your-strong-password&quot;
+VNC_PASSWORD=&quot;your-strong-password&quot;
+
+# Optional
+TEMP_USER=remote
+TEMP_USER_PASS=&quot;your-strong-password&quot;
+</code></pre>
+<h3 id="production-setup-ssl-security">Production Setup (SSL + Security)<a class="headerlink" href="#production-setup-ssl-security" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Set for production; if empty, strong passwords are auto-generated
+TTYD_PASSWD=&quot;your-strong-password&quot;
+VNC_PASSWORD=&quot;your-strong-password&quot;
+
+# SSL
+NGINX_ENABLED=true
+DUCK_DOMAIN=your-domain.duckdns.org
+EMAIL=your-email@your-domain.duckdns.org
+
+# Security
+FAIL2BAN_ENABLED=true
+USER_UI_ENABLED=true
+USER_UI_PASSWORD=&quot;your-strong-password&quot;  # Set a real password; weak/placeholder values are rejected
+
+# Monitoring
+HEALTHCHECK_ENABLED=true
+</code></pre>
+<h3 id="development-setup">Development Setup<a class="headerlink" href="#development-setup" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Set for production; if empty, strong passwords are auto-generated
+TTYD_PASSWD=&quot;your-strong-password&quot;
+VNC_PASSWORD=&quot;your-strong-password&quot;
+
+# Development settings
+LOG_LEVEL=debug
+VERBOSE=true
+</code></pre>
+<h2 id="configuration-validation">🔍 Configuration Validation<a class="headerlink" href="#configuration-validation" title="Permanent link">&para;</a></h2>
+<h3 id="check-configuration">Check Configuration<a class="headerlink" href="#check-configuration" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Validate configuration file
+vnc-remote doctor
+
+# Show resolved configuration
+vnc-remote config show-effective
+</code></pre>
+<h3 id="common-validation-issues">Common Validation Issues<a class="headerlink" href="#common-validation-issues" title="Permanent link">&para;</a></h3>
+<h4 id="missing-authentication-variables">Missing Authentication Variables<a class="headerlink" href="#missing-authentication-variables" title="Permanent link">&para;</a></h4>
+<pre><code class="language-bash"># Note: TTYD_PASSWD and VNC_PASSWORD are auto-generated if empty.
+# Set them explicitly for production to avoid random passwords.
+TTYD_PASSWD=&quot;your-strong-password&quot;
+</code></pre>
+<h4 id="invalid-domain">Invalid Domain<a class="headerlink" href="#invalid-domain" title="Permanent link">&para;</a></h4>
+<pre><code class="language-bash"># Error: Domain resolution failed
+# Solution: Check DNS settings
+nslookup your-domain.duckdns.org
+</code></pre>
+<h4 id="port-conflicts">Port Conflicts<a class="headerlink" href="#port-conflicts" title="Permanent link">&para;</a></h4>
+<pre><code class="language-bash"># Error: Port already in use
+# Solution: Change port or kill conflicting process
+sudo lsof -i :6080
+</code></pre>
+<h2 id="configuration-updates">🔄 Configuration Updates<a class="headerlink" href="#configuration-updates" title="Permanent link">&para;</a></h2>
+<h3 id="hot-reload">Hot Reload<a class="headerlink" href="#hot-reload" title="Permanent link">&para;</a></h3>
+<p>Some configuration changes require restart:</p>
+<pre><code class="language-bash"># Restart services
+sudo systemctl restart nginx
+vnc-remote restart
+</code></pre>
+<h3 id="full-reconfiguration">Full Reconfiguration<a class="headerlink" href="#full-reconfiguration" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Stop services
+Ctrl+C
+
+# Update configuration
+nano .env
+
+# Restart with new config
+./vnc-remote restart
+</code></pre>
+<h2 id="configuration-reference">📚 Configuration Reference<a class="headerlink" href="#configuration-reference" title="Permanent link">&para;</a></h2>
+<h3 id="variable-categories">Variable Categories<a class="headerlink" href="#variable-categories" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Variables</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Authentication</strong></td>
+<td><code>TTYD_PASSWD</code>, <code>VNC_PASSWORD</code></td>
+<td>Generated if empty; required for production</td>
+</tr>
+<tr>
+<td><strong>Network</strong></td>
+<td><code>*_PORT</code>, <code>NGINX_ENABLED</code></td>
+<td>Network and port settings</td>
+</tr>
+<tr>
+<td><strong>SSL</strong></td>
+<td><code>DUCK_DOMAIN</code>, <code>EMAIL</code></td>
+<td>Certificate configuration</td>
+</tr>
+<tr>
+<td><strong>Security</strong></td>
+<td><code>FAIL2BAN_*</code></td>
+<td>Security features</td>
+</tr>
+<tr>
+<td><strong>Monitoring</strong></td>
+<td><code>HEALTHCHECK_*</code>, <code>AUTO_RESTART</code></td>
+<td>Service watchdog</td>
+</tr>
+<tr>
+<td><strong>Advanced</strong></td>
+<td><code>LOG_LEVEL</code>, <code>VERBOSE</code></td>
+<td>Debugging and logging</td>
+</tr>
+</tbody>
+</table>
+<h3 id="default-values">Default Values<a class="headerlink" href="#default-values" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TTYD_USERNAME</code></td>
+<td>current user on Linux, <code>admin</code> on Windows</td>
+<td>Web Terminal username</td>
+</tr>
+<tr>
+<td><code>TEMP_USER</code></td>
+<td><code>remote</code></td>
+<td>Temporary user name</td>
+</tr>
+<tr>
+<td><code>NOVNC_PORT</code></td>
+<td><code>6080</code></td>
+<td>noVNC port</td>
+</tr>
+<tr>
+<td><code>TTYD_PORT</code></td>
+<td><code>5000</code></td>
+<td>Web Terminal port</td>
+</tr>
+<tr>
+<td><code>VNC_PORT</code></td>
+<td><code>5901</code> (Linux) / <code>5900</code> (Windows)</td>
+<td>VNC server port</td>
+</tr>
+<tr>
+<td><code>LOG_LEVEL</code></td>
+<td><code>INFO</code></td>
+<td>Logging level</td>
+</tr>
+<tr>
+<td><code>VERBOSE</code></td>
+<td><code>false</code></td>
+<td>Verbose output</td>
+</tr>
+</tbody>
+</table>
+<h2 id="complete-variable-reference">📚 Complete Variable Reference<a class="headerlink" href="#complete-variable-reference" title="Permanent link">&para;</a></h2>
+<p>Every variable accepted by .env (mirrors .env.example). Variables marked
+<em>(generated)</em> are auto-generated at runtime when left empty.</p>
+<h3 id="authentication-secrets">Authentication &amp; Secrets<a class="headerlink" href="#authentication-secrets" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VNC_PASSWORD</td>
+<td><em>(generated)</em></td>
+<td>VNC server password (max 8 chars — legacy DES)</td>
+</tr>
+<tr>
+<td>TTYD_USERNAME</td>
+<td>OS user / admin</td>
+<td>Web Terminal username</td>
+</tr>
+<tr>
+<td>TTYD_PASSWD</td>
+<td><em>(generated)</em></td>
+<td>Web Terminal password</td>
+</tr>
+<tr>
+<td>TEMP_USER</td>
+<td>remote</td>
+<td>Restricted runtime user name</td>
+</tr>
+<tr>
+<td>TEMP_USER_PASS</td>
+<td>empty</td>
+<td>Password applied to the restricted user. On Linux the account is created with <code>nologin</code> shell (locked by design); set a shell via <code>usermod -s</code> to enable interactive use</td>
+</tr>
+<tr>
+<td>KEEP_TEMP_USER</td>
+<td>false</td>
+<td>Keep the temp user after shutdown</td>
+</tr>
+<tr>
+<td>LANDING_PASSWORD</td>
+<td>generated</td>
+<td>Landing portal Basic-auth password (user admin); a strong random value is generated and persisted to generated_credentials.env when empty</td>
+</tr>
+<tr>
+<td>USER_UI_ENABLED</td>
+<td>false</td>
+<td>Enable the internal health/metrics service (<code>user_ui</code>)</td>
+</tr>
+<tr>
+<td>USER_UI_USERNAME</td>
+<td>TTYD_USERNAME / OS user (Linux) / admin (Windows)</td>
+<td>Operator-login username (legacy name)</td>
+</tr>
+<tr>
+<td>USER_UI_PASSWORD</td>
+<td>empty</td>
+<td>Operator-login password (legacy name)</td>
+</tr>
+<tr>
+<td>FLASK_SECRET_KEY</td>
+<td><em>(persisted)</em></td>
+<td>Session/token signing secret (historical name — Flask is no longer used)</td>
+</tr>
+<tr>
+<td>AUTH_SECRET</td>
+<td><em>(persisted)</em></td>
+<td>Token signing secret (falls back to FLASK_SECRET_KEY)</td>
+</tr>
+<tr>
+<td>HEALTH_AUTH_TOKEN</td>
+<td>empty</td>
+<td>Bearer token for health/metrics/audit endpoints; empty is allowed only on loopback binds (public bind without a token fails closed)</td>
+</tr>
+<tr>
+<td>BACKUP_PASSWORD</td>
+<td>empty</td>
+<td>Encrypt backups with Fernet when set</td>
+</tr>
+<tr>
+<td>EMAIL</td>
+<td>empty</td>
+<td>Contact email (Let's Encrypt registration)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="network-ports">Network &amp; Ports<a class="headerlink" href="#network-ports" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VNC_PORT</td>
+<td>5901 Linux / 5900 Windows</td>
+<td>VNC RFB port</td>
+</tr>
+<tr>
+<td>VNC_HTTP_PORT</td>
+<td>5800</td>
+<td>UltraVNC HTTP port (Windows)</td>
+</tr>
+<tr>
+<td>NOVNC_PORT</td>
+<td>6080</td>
+<td>noVNC web port</td>
+</tr>
+<tr>
+<td>NOVNC_WS_PORT</td>
+<td>5700</td>
+<td>Loopback websockify bridge port</td>
+</tr>
+<tr>
+<td>NOVNC_DIR</td>
+<td>./novnc</td>
+<td>noVNC static assets directory</td>
+</tr>
+<tr>
+<td>TTYD_PORT</td>
+<td>5000</td>
+<td>Web Terminal port</td>
+</tr>
+<tr>
+<td>LANDING_PORT</td>
+<td>8000</td>
+<td>Landing portal port</td>
+</tr>
+<tr>
+<td>HEALTH_WEB_PORT</td>
+<td>8080 Linux / 8090 Windows</td>
+<td>Health server port</td>
+</tr>
+<tr>
+<td>USER_UI_PORT</td>
+<td>8081</td>
+<td>Internal health/metrics service port (<code>user_ui</code>)</td>
+</tr>
+<tr>
+<td>AUDIO_STREAM_PORT</td>
+<td>7777</td>
+<td>Audio stream port</td>
+</tr>
+<tr>
+<td>GAMEPAD_PORT</td>
+<td>7788</td>
+<td>Gamepad forward port</td>
+</tr>
+<tr>
+<td>NGINX_ENABLED</td>
+<td>false</td>
+<td>Enable nginx reverse proxy</td>
+</tr>
+<tr>
+<td>NGINX_HTTP_PORT</td>
+<td>80</td>
+<td>nginx plain HTTP port</td>
+</tr>
+<tr>
+<td>NGINX_HTTPS_PORT</td>
+<td>443</td>
+<td>nginx TLS port (public entry)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="bind-hosts">Bind Hosts<a class="headerlink" href="#bind-hosts" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BIND_HOST</td>
+<td>127.0.0.1</td>
+<td>Generic bind host fallback</td>
+</tr>
+<tr>
+<td>PUBLIC_BIND_HOST</td>
+<td>127.0.0.1</td>
+<td>Public-facing services bind</td>
+</tr>
+<tr>
+<td>BACKEND_BIND_HOST</td>
+<td>127.0.0.1</td>
+<td>Backend services bind (locked in hardened profiles)</td>
+</tr>
+<tr>
+<td>TTYD_HOST</td>
+<td>127.0.0.1</td>
+<td>Web Terminal bind</td>
+</tr>
+<tr>
+<td>LANDING_HOST</td>
+<td>127.0.0.1</td>
+<td>Landing portal bind</td>
+</tr>
+<tr>
+<td>HEALTH_WEB_HOST</td>
+<td>127.0.0.1</td>
+<td>Health server bind</td>
+</tr>
+<tr>
+<td>USER_UI_HOST</td>
+<td>127.0.0.1</td>
+<td>Internal health/metrics service bind</td>
+</tr>
+<tr>
+<td>SERVE_NOVNC_HOST</td>
+<td>127.0.0.1</td>
+<td>noVNC static server bind</td>
+</tr>
+<tr>
+<td>NOVNC_HOST</td>
+<td>—</td>
+<td><em>Deprecated</em>: legacy fallback for SERVE_NOVNC_HOST</td>
+</tr>
+<tr>
+<td>AUDIO_STREAM_HOST</td>
+<td>127.0.0.1</td>
+<td>Audio stream bind</td>
+</tr>
+<tr>
+<td>GAMEPAD_HOST</td>
+<td>127.0.0.1</td>
+<td>Gamepad forward bind</td>
+</tr>
+<tr>
+<td>ALLOWED_LAN_IPS</td>
+<td>empty</td>
+<td>Extra IPs allowed as WebSocket origins</td>
+</tr>
+</tbody>
+</table>
+<h3 id="tls-ssl">TLS / SSL<a class="headerlink" href="#tls-ssl" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TLS_ENABLED</td>
+<td>auto</td>
+<td><code>false</code> forces plain HTTP/WS</td>
+</tr>
+<tr>
+<td>DISABLE_SSL</td>
+<td>false</td>
+<td>Legacy negative-logic TLS opt-out</td>
+</tr>
+<tr>
+<td>SSL_CERT</td>
+<td>canonical ssl dir</td>
+<td>Certificate file path</td>
+</tr>
+<tr>
+<td>SSL_KEY</td>
+<td>canonical ssl dir</td>
+<td>Private key file path</td>
+</tr>
+<tr>
+<td>SSL_CIPHERS</td>
+<td>platform defaults</td>
+<td>OpenSSL cipher list</td>
+</tr>
+<tr>
+<td>DUCK_DOMAIN</td>
+<td>empty</td>
+<td>DuckDNS domain</td>
+</tr>
+<tr>
+<td>DUCKDNS_TOKEN</td>
+<td>empty</td>
+<td>DuckDNS update token</td>
+</tr>
+<tr>
+<td>DUCKDNS_UPDATE_INTERVAL</td>
+<td>5</td>
+<td>DuckDNS update period (minutes)</td>
+</tr>
+<tr>
+<td>ULTRAVNC_PATH</td>
+<td>empty</td>
+<td>winvnc.exe path (Windows)</td>
+</tr>
+<tr>
+<td>ULTRAVNC_URL</td>
+<td>—</td>
+<td>UltraVNC download URL override</td>
+</tr>
+</tbody>
+</table>
+<h3 id="security-policy">Security Policy<a class="headerlink" href="#security-policy" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SECURITY_PROFILE</td>
+<td>development</td>
+<td>development, trusted-lan, private-overlay, public-hardened</td>
+</tr>
+<tr>
+<td>VNC_REMOTE_PROFILE</td>
+<td>—</td>
+<td><em>Deprecated</em>: fallback read only when SECURITY_PROFILE is unset</td>
+</tr>
+<tr>
+<td>MFA_REQUIRED</td>
+<td>profile</td>
+<td>Require TOTP second factor</td>
+</tr>
+<tr>
+<td>TOTP_SECRET</td>
+<td>empty</td>
+<td>TOTP shared secret</td>
+</tr>
+<tr>
+<td>RECOVERY_CODES_HASHES</td>
+<td>empty</td>
+<td>Comma-separated recovery code hashes</td>
+</tr>
+<tr>
+<td>AUTH_MAX_ATTEMPTS</td>
+<td>5</td>
+<td>Failed logins before lockout</td>
+</tr>
+<tr>
+<td>AUTH_LOCKOUT_SECONDS</td>
+<td>900</td>
+<td>Lockout duration</td>
+</tr>
+<tr>
+<td>AUTH_WINDOW_SECONDS</td>
+<td>600</td>
+<td>Attempt counting window</td>
+</tr>
+<tr>
+<td>ALLOWED_ORIGINS</td>
+<td>auto</td>
+<td>Extra allowed WebSocket origins (comma-separated)</td>
+</tr>
+<tr>
+<td>TRUSTED_PROXY</td>
+<td>false</td>
+<td>Trust X-Forwarded-* headers</td>
+</tr>
+<tr>
+<td>CSP_POLICY</td>
+<td>hardened default</td>
+<td>Content-Security-Policy header</td>
+</tr>
+<tr>
+<td>HSTS_HEADER</td>
+<td>hardened default</td>
+<td>Strict-Transport-Security header</td>
+</tr>
+<tr>
+<td>SESSION_SAMESITE</td>
+<td>Lax</td>
+<td>SameSite for the ephemeral <code>vnc_ephemeral</code> cookie only — operator cookies (<code>vnc_op</code>, <code>vnc_csrf</code>, <code>vnc_session</code>) are always <code>SameSite=Strict</code></td>
+</tr>
+<tr>
+<td>SESSION_COOKIE_SECURE</td>
+<td>true</td>
+<td>Secure flag on session cookie</td>
+</tr>
+<tr>
+<td>SESSION_COOKIE_NAME</td>
+<td>vnc_flask_session</td>
+<td>Legacy cookie-name setting — retained in the schema but unused since the Flask UI was removed (the raw session token cookie <code>vnc_session</code> is reserved)</td>
+</tr>
+<tr>
+<td>SESSION_IDLE_TIMEOUT</td>
+<td>1800</td>
+<td>Idle session timeout (s)</td>
+</tr>
+<tr>
+<td>SESSION_MAX_LIFETIME</td>
+<td>28800</td>
+<td>Absolute session lifetime (s)</td>
+</tr>
+<tr>
+<td>WEB_MAX_CONTENT_LENGTH</td>
+<td>65536</td>
+<td>Legacy — retained in the schema but unused; <code>/api/v1</code> enforces a fixed 16 KiB JSON body limit</td>
+</tr>
+</tbody>
+</table>
+<h3 id="services-features">Services &amp; Features<a class="headerlink" href="#services-features" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HEALTH_WEB_ENABLED</td>
+<td>true</td>
+<td>Standalone health server</td>
+</tr>
+<tr>
+<td>AUDIO_STREAM_ENABLED</td>
+<td>false</td>
+<td>Audio streaming</td>
+</tr>
+<tr>
+<td>AUDIO_DEVICE</td>
+<td>auto</td>
+<td>Audio capture device</td>
+</tr>
+<tr>
+<td>AUDIO_BITRATE</td>
+<td>128</td>
+<td>Stream bitrate (kbps)</td>
+</tr>
+<tr>
+<td>GAMEPAD_ENABLED</td>
+<td>false</td>
+<td>Gamepad forwarding</td>
+</tr>
+<tr>
+<td>WEBTERM_SHELL</td>
+<td>bash/powershell</td>
+<td>Terminal shell</td>
+</tr>
+<tr>
+<td>VNC_DISPLAY</td>
+<td>:1</td>
+<td>VNC display number (Linux)</td>
+</tr>
+<tr>
+<td>VNC_GEOMETRY</td>
+<td>1280x720</td>
+<td>Desktop resolution</td>
+</tr>
+<tr>
+<td>VNC_DEPTH</td>
+<td>24</td>
+<td>Color depth</td>
+</tr>
+<tr>
+<td>FAIL2BAN_ENABLED</td>
+<td>false</td>
+<td>fail2ban integration (Linux)</td>
+</tr>
+<tr>
+<td>FAIL2BAN_MAX_RETRY</td>
+<td>5</td>
+<td>Retries before ban</td>
+</tr>
+<tr>
+<td>FAIL2BAN_FINDTIME</td>
+<td>600</td>
+<td>Ban window (s)</td>
+</tr>
+<tr>
+<td>FAIL2BAN_BANTIME</td>
+<td>3600</td>
+<td>Ban duration (s)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="monitoring-operations">Monitoring &amp; Operations<a class="headerlink" href="#monitoring-operations" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HEALTHCHECK_ENABLED</td>
+<td>true</td>
+<td>Service watchdog checks</td>
+</tr>
+<tr>
+<td>HEALTHCHECK_INTERVAL</td>
+<td>30</td>
+<td>Watchdog interval (s)</td>
+</tr>
+<tr>
+<td>AUTO_RESTART</td>
+<td>false</td>
+<td>Restart dead services</td>
+</tr>
+<tr>
+<td>AUDIT_LOG_FILE</td>
+<td><log_dir>/audit.jsonl</td>
+<td>Hash-chained audit log</td>
+</tr>
+<tr>
+<td>AUDIT_LOG_MAX_BYTES</td>
+<td>10485760</td>
+<td>Audit rotation size</td>
+</tr>
+<tr>
+<td>AUDIT_MIRROR_FILE</td>
+<td>empty</td>
+<td>Optional second append-only sink (network share / WORM store); tampering with the primary log leaves the mirror intact</td>
+</tr>
+<tr>
+<td>ALERTS_ENABLED</td>
+<td>false</td>
+<td>Master alert gate</td>
+</tr>
+<tr>
+<td>ALERT_WEBHOOK_URL</td>
+<td>empty</td>
+<td>Generic JSON webhook</td>
+</tr>
+<tr>
+<td>DISCORD_ENABLED</td>
+<td>false</td>
+<td>Discord alert channel</td>
+</tr>
+<tr>
+<td>DISCORD_WEBHOOK_URL</td>
+<td>empty</td>
+<td>Discord webhook URL</td>
+</tr>
+<tr>
+<td>ALERT_EMAIL_TO / ALERT_EMAIL_FROM</td>
+<td>empty / vnc-remote-secure@localhost</td>
+<td>Alert email addresses (EMAIL_FROM falls back to <code>vnc-remote-secure@localhost</code>)</td>
+</tr>
+<tr>
+<td>ALERT_SMTP_SERVER / ALERT_SMTP_TLS / ALERT_SMTP_USER / ALERT_SMTP_PASS</td>
+<td>empty</td>
+<td>SMTP relay settings</td>
+</tr>
+</tbody>
+</table>
+<h3 id="internal-advanced">Internal / Advanced<a class="headerlink" href="#internal-advanced" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>*_BACKEND_PROTOCOL</td>
+<td>auto</td>
+<td>Per-service http/https upstream scheme (HEALTH, NOVNC, TTYD, LANDING, AUDIO, GAMEPAD) — used by the nginx template</td>
+</tr>
+<tr>
+<td>SHARED_STATE_BACKEND</td>
+<td>sqlite</td>
+<td>Shared state: sqlite or memory (tests/dev)</td>
+</tr>
+<tr>
+<td>SHARED_STATE_DB_PATH</td>
+<td><run_dir>/shared_state.db</td>
+<td>SQLite shared-state file</td>
+</tr>
+<tr>
+<td>LOG_DIR</td>
+<td>canonical</td>
+<td>Optional log directory override</td>
+</tr>
+<tr>
+<td>LOG_LEVEL</td>
+<td>INFO</td>
+<td>DEBUG, INFO, WARN, ERROR, FATAL</td>
+</tr>
+<tr>
+<td>VERBOSE</td>
+<td>false</td>
+<td>Verbose output</td>
+</tr>
+<tr>
+<td>PYTHON</td>
+<td>auto</td>
+<td>Python interpreter used when registering the Windows service</td>
+</tr>
+</tbody>
+</table>
+<h2 id="configuration-help">🆘 Configuration Help<a class="headerlink" href="#configuration-help" title="Permanent link">&para;</a></h2>
+<h3 id="getting-help">Getting Help<a class="headerlink" href="#getting-help" title="Permanent link">&para;</a></h3>
+<pre><code class="language-bash"># Show configuration help
+vnc-remote help
+
+# Show current configuration
+vnc-remote config show-effective
+
+# Validate configuration
+vnc-remote doctor
+</code></pre>
+<h3 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong>Syntax Errors</strong>: Check .env file format</li>
+<li><strong>Missing Variables</strong>: Use .env.example as reference</li>
+<li><strong>Permission Issues</strong>: Check file permissions</li>
+<li><strong>Port Conflicts</strong>: Use different ports or kill processes</li>
+</ol>
+<hr />
+<p><strong>Next:</strong> <a href="../../user-guide/getting-started/">User Guide</a> for usage instructions</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "navigation.top", "search.highlight", "content.action.view"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
