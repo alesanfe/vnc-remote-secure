@@ -9,6 +9,7 @@ import {
   type StatusPayload,
 } from '../api';
 import ConfirmDialog from '../components/ConfirmDialog';
+import SetupChecklist from '../components/SetupChecklist';
 import { LoadState, metricText } from '../components/bits';
 import { jobStateLabel } from './Jobs';
 import { useStepUp } from '../components/useStepUp';
@@ -376,7 +377,7 @@ function PowerPanel() {
 /** Operator-personalizable dashboard: each section can be hidden via
     the customize checklist; the preference persists in localStorage
     (a view pref, not security state — no backend needed). */
-const WIDGETS = ['banner', 'actions', 'metrics', 'services',
+const WIDGETS = ['banner', 'setup', 'actions', 'metrics', 'services',
                  'lan', 'system'] as const;
 type Widget = (typeof WIDGETS)[number];
 const LS_KEY = 'vrs.overview.widgets';
@@ -490,6 +491,8 @@ export default function Overview() {
           day-to-day jumps; system-level controls stay folded below. */}
       {/* Buttons (not Link>button nesting — invalid interactive-
           nested HTML, and it creates a double tab stop). */}
+      {!hidden.has('setup') && <SetupChecklist />}
+
       {!hidden.has('actions') && (
       <div className="toolbar">
         <button type="button" onClick={() => nav('/access')}>

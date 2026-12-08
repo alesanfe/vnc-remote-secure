@@ -146,7 +146,7 @@ tag firmado = decisión propietario).
 | DOC-025 release | completada | runbook/release.md |
 | DOC-026/027 referencia API/CLI | completada | openapi spec + tools/cli_reference.py → docs/api/cli-reference.md generado desde argparse (nunca a mano) + test anti-drift --check |
 | DOC-028 enlaces+ejemplos verificados | implementada-por-validar | comandos de guías nuevas verificados contra CLI real esta sesión |
-| UX-001 primer login/flujo | pendiente | **gap real**: no existe wizard de primer acceso — la mayor obra UI restante |
+| UX-001 primer login/flujo | implementada-por-validar | SetupChecklist widget en Overview — 5 checks derivados de estado real (health/posture/portal): servicios, postura, HTTPS, desktop, primera sesión; dismissible via customize; e2e 2/2 verde |
 | UX-002 MFA/step-up | implementada-por-validar | contextual, duración indicada, grant bound |
 | UX-003 expiración sesión | implementada-por-validar | SESSION_EXPIRED manejado en páginas |
 | UX-004 escritorio | implementada-por-validar | estados noVNC + auth antes de proxy |
