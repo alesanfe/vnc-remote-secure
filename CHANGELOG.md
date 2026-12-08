@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
+Phase-gate certification for the administration/parity/contracts track
+(ADM/DNS/IAM). The feature work shipped inside the 0.3.0 program; this
+release certifies the exit criteria with executable evidence.
+
+### Added
+- **API compatibility gate (IAM-007)**: `tools/api_compat.py` diffs the
+  current OpenAPI contract against the frozen v0.2.0 baseline and fails
+  on incompatible drift (removed paths/methods/fields, narrowed enums,
+  newly-required properties); additive changes pass. Tamper tests prove
+  detection; the gate runs in CI.
+- **Generated CLI reference (DOC-027)**: `tools/cli_reference.py` emits
+  `docs/api/cli-reference.md` from argparse itself with a staleness
+  gate — the reference can no longer drift from the parser.
+- **First-run checklist (UX-001)**: operator overview surfaces five
+  live-verified setup checks (services, posture, HTTPS, desktop, first
+  session) — never static decoration; e2e-tested.
+
+### Documentation
+- ADR-016: MkDocs Material chosen as the documentation platform;
+  `mkdocs build --strict` enforced in CI; versioned docs published via
+  mike on release tags.
+- Drill calendar + failed-drill re-run protocol (OPS-009/010).
+
+## [0.3.0] - 2026-12-08
+
 <!-- GOV-003: consolidated duplicate sections 2026-12-06; every entry
      below is v0.3.0 scope. Breaking changes are marked **BREAKING**. -->
 
@@ -1083,6 +1110,8 @@ to Linux/Raspberry Pi and Windows machines.
 - **Windows**: Windows 10+ with Git Bash, Python 3.11+, UltraVNC binaries
 - **Client**: Any modern web browser (Chrome, Firefox, Safari, Edge)
 
-[Unreleased]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/alesanfe/vnc-remote-secure/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/alesanfe/vnc-remote-secure/releases/tag/v0.1.0

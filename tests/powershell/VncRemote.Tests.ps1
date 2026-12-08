@@ -61,7 +61,7 @@ Describe 'VncRemote module' {
     Context 'Get-VncRemoteVersion' {
         It 'Returns version 0.2.0' {
             $result = Get-VncRemoteVersion
-            $result.Version | Should -Be '0.3.0'
+            $result.Version | Should -Be '0.4.0'
         }
 
         It 'Reports platform as Windows' {
