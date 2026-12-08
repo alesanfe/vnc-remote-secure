@@ -565,9 +565,11 @@ compartir el socket. Solución implantada:
   `UNIX-CONNECT:/run/user/1000/pulse/native`. Al proxy correr como
   alesanfe, pipewire ve credenciales de owner y da acceso completo.
 - `/run/pulse-shared/` se crea por tmpfiles.d (`pulse-shared.conf`).
-- `/home/vnc-desktop/.vnc/xstartup` exporta
-  `PULSE_SERVER=unix:/run/pulse-shared/proxy` (el xstartup lo lee el
-  usuario vnc-desktop, NO el de alesanfe). La cookie pulse está copiada
-  en `/home/vnc-desktop/.config/pulse/cookie`.
+- El arranque del escritorio **auto-aprovisiona** el routing en el
+  home del usuario efímero (`_provision_desktop_audio` en
+  `platform/linux/adapter.py`): `~/.vnc/audio-env` con
+  `PULSE_SERVER=unix:/run/pulse-shared/proxy`, injection del sourcing
+  en xstartup (o xstartup completo si falta) y copia de la cookie
+  pulse. Sobrevive a la destrucción/recreación del usuario.
 - NO usar snd_aloop: pipewire lo secuestra como sink por defecto y
   auto_null desaparece. El módulo está descargado y sin carga automática.
