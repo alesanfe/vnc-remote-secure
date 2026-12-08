@@ -69,7 +69,7 @@
 - [Threat Model](THREAT_MODEL.md) - Formal STRIDE threat model and risk matrix
 - [Risk Register](security/risk-register.md) - Formal risk acceptance and controls
 - [OpenSSF Best Practices](security/ossf-baseline.md) - Badge criteria self-assessment
-- [Security Policy](../SECURITY.md) - Responsible disclosure and scope
+- [Security Policy](https://github.com/alesanfe/vnc-remote-secure/blob/main/SECURITY.md) - Responsible disclosure and scope
 
 ## Reports
 - [Consistency audit 2026-09-11](reports/consistency-audit-2026-09-11.md) - First pass

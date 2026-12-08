@@ -1,0 +1,158 @@
+# Documentation site — ADR-016 (MkDocs Material + mike versioning).
+# Build: mkdocs build --strict  ·  Publish (release only): mike deploy <ver>
+site_name: VNC Remote Secure
+site_description: Secure browser-based remote access — docs
+docs_dir: docs
+repo_url: https://github.com/alesanfe/vnc-remote-secure
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - search.highlight
+    - content.action.view
+  icon:
+    repo: fontawesome/brands/github
+
+plugins:
+  - search
+
+# mike injects a version selector; extra.version is read by the theme.
+extra:
+  version:
+    provider: mike
+
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true
+  - tables
+  - fenced_code
+  - attr_list
+
+# Internal dirs stay in the repo for provenance but are not user docs.
+exclude_docs: |
+  archive/*
+  evidence/*
+  reports/*
+  project/*
+  decisions/ADR-*.md
+
+validation:
+  nav:
+    omitted_files: warn
+  links:
+    absolute_links: warn
+    unrecognized_links: warn
+    anchors: warn
+
+nav:
+  - Home: README.md
+  - Installation:
+    - installation/guide.md
+    - installation/linux.md
+    - installation/windows.md
+    - installation/docker.md
+    - installation/compatibility-matrix.md
+    - installation/dns-providers.md
+    - installation/forward-auth.md
+    - installation/upgrade.md
+    - installation/uninstall.md
+  - User guide:
+    - user-guide/getting-started.md
+    - user-guide/desktop.md
+    - user-guide/terminal.md
+    - user-guide/sessions.md
+    - user-guide/session-semantics.md
+    - user-guide/audio.md
+    - user-guide/gamepad.md
+    - user-guide/health.md
+    - user-guide/administration.md
+    - user-guide/reverse-proxy.md
+    - user-guide/privacy-retention.md
+    - user-guide/production-hardening.md
+  - Troubleshooting:
+    - user-guide/troubleshooting-by-symptom.md
+    - user-guide/troubleshooting.md
+  - Operations runbook:
+    - runbook/incident-response.md
+    - runbook/backup.md
+    - runbook/recovery.md
+    - runbook/drills.md
+    - runbook/slo.md
+    - runbook/monitoring.md
+    - runbook/health-semantics.md
+    - runbook/certificates.md
+    - runbook/vnc-failure.md
+    - runbook/novnc-terminal-failure.md
+    - runbook/authelia-failure.md
+    - runbook/disk-full.md
+    - runbook/release.md
+    - runbook/postmortem-template.md
+  - Security:
+    - security/guide.md
+    - THREAT_MODEL.md
+    - security/external-review-scope.md
+    - security/external-audit-scope.md
+    - security/audit-package.md
+    - security/pre-audit-verification.md
+    - security/asvs-l2-checklist.md
+    - security/audit-events.md
+    - security/ossf-baseline.md
+    - security/mutation-baseline.md
+    - security/risk-register.md
+    - security/privacy-inventory.md
+  - Architecture:
+    - ARCHITECTURE.md
+    - architecture/overview.md
+    - architecture/components.md
+    - architecture/trust-boundaries.md
+    - architecture/security-model.md
+    - architecture/failure-modes.md
+    - architecture/configuration.md
+    - architecture/systemd-hardening.md
+    - architecture/catalog.md
+    - architecture/adapter-contracts.md
+    - architecture/compatibility-matrix.md
+    - architecture/windows-session-model.md
+    - architecture/threat-model.md
+    - DATA_MODEL.md
+    - RECORDING_FORMAT.md
+  - API & CLI reference:
+    - api/cli-reference.md
+    - api/parity-matrix.md
+  - Policies:
+    - policies/README.md
+    - policies/api-versioning.md
+    - policies/cli-compatibility.md
+    - policies/cli-exit-codes.md
+    - policies/deprecation.md
+    - DEPRECATION.md
+  - Migration:
+    - migration/README.md
+    - migration/0.2-to-0.3.md
+  - ADRs:
+    - decisions/README.md
+  - Project:
+    - GOVERNANCE.md
+    - OPERATIONS.md
+    - operations/README.md
+    - QUALITY.md
+    - MATURITY.md
+    - REQUIREMENTS.md
+    - FEATURE_FLAGS.md
+    - DEPENDENCIES.md
+    - TECH_DEBT.md
+    - PRIVACY.md
+  - Development:
+    - developer/guide.md
+    - developer/development-setup.md
+    - developer/testing.md
+    - developer/releasing.md
+    - developer/release-checklist.md
+    - developer/code-review-checklist.md
+    - developer/ui-ux.md
+    - developer/adding-platform-support.md

@@ -4,11 +4,11 @@ Runbooks y procedimientos operativos de la instancia desplegada.
 
 | Documento | Contenido |
 |---|---|
-| [../runbook](../runbook) | Runbooks por incidente (servicio caído, cert caducado, disco lleno…) |
-| [../installation](../installation) | Instalación por plataforma (Linux/Pi/Windows) |
-| [../migration](../migration) | Migraciones de versión y config |
+| [runbook/incident-response.md](../runbook/incident-response.md) | Runbooks por incidente (servicio caído, cert caducado, disco lleno…) |
+| [installation/guide.md](../installation/guide.md) | Instalación por plataforma (Linux/Pi/Windows) |
+| [migration/README.md](../migration/README.md) | Migraciones de versión y config |
 | [../FEATURE_FLAGS.md](../FEATURE_FLAGS.md) | Flags y knobs de `.env` |
-| [../policies](../policies) | Políticas de retención/seguridad |
+| [policies/README.md](../policies/README.md) | Políticas de retención/seguridad |
 
 ## Procedimientos habituales
 

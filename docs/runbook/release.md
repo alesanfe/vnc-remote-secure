@@ -38,7 +38,11 @@
      breaking changes, behavior changes, **known issues**, upgrade
      guide link, rollback procedure, evidence links (drills, suite)
    - link to the versioned documentation
-7. **Upgrade and rollback guides** linked in the release notes —
+7. **Versioned docs**: `mike deploy --push vX.Y.Z latest` publishes the
+   tag's doc set to `gh-pages` and marks it default — `mkdocs build
+   --strict` must already be green in CI (DOC-004). Never `mike deploy`
+   from a dirty tree or a non-tag commit.
+8. **Upgrade and rollback guides** linked in the release notes —
    `docs/migration/` for upgrade, the rollback section of the
    migration guide for rollback. A release without a tested rollback
    path is not a release.

@@ -129,7 +129,7 @@ protocols (SSLv2, SSLv3, TLSv1.0, TLSv1.1, RC4, 3DES) are rejected.
 
 ## v0.2.0 → v0.3.0 (planned)
 
-See [ROADMAP.md](../../ROADMAP.md) for the detailed v0.3.0 plan
+See [ROADMAP.md](https://github.com/alesanfe/vnc-remote-secure/blob/main/ROADMAP.md) for the detailed v0.3.0 plan
 (idempotency tests, CI matrix expansion, automated backup/restore
 verification, systemd health integration).
 

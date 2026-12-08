@@ -3,7 +3,7 @@
 Operational surface for a deployed instance. This document is the
 entry point — the detailed index lives in
 [`operations/README.md`](operations/README.md) and the per-incident
-runbooks in [`runbook/`](runbook/).
+runbooks in [`runbook/`](runbook/incident-response.md).
 
 ## Daily commands
 

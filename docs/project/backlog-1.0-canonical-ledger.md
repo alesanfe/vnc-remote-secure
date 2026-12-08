@@ -60,7 +60,7 @@ tag firmado = decisión propietario).
 | IAM-004 OIDC fuera de alcance | completada | registrado como POST-002 fuera de 1.0 |
 | IAM-005 política compat API | completada | docs/policies/api-versioning.md |
 | IAM-006 alineación OpenAPI | implementada-por-validar | spec+tipos+contract tests coherentes |
-| IAM-007 tests compat API | pendiente | diff contrato vs release anterior — requiere snapshot de contrato anterior |
+| IAM-007 tests compat API | completada | tools/api_compat.py + baseline docs/contracts/openapi-baseline-v0.2.0.yaml + tests/unit/api/test_api_compat.py (en suite CI) — drift incompatible detectado (tamper tests verdes), contrato actual COMPATIBLE (4 paths aditivos) |
 | IAM-008 política CLI | completada | docs/policies/cli-compatibility.md |
 | IAM-009 errores API | implementada-por-validar | envelope estable, sin stack traces, request_id |
 
@@ -109,7 +109,7 @@ tag firmado = decisión propietario).
 | OPS-001 escenarios+RTO/RPO | completada | docs/runbook/slo.md |
 | OPS-002..006 drills físicos | bloqueada-externo | restore host limpio, pérdida .env/secretos, corrupción shared state, rollback release — requieren ventana/host; harness automatizado existe para varios |
 | OPS-007/008 RTO/RPO medidos | pendiente | dependen de los drills |
-| OPS-009/010 calendario drills | pendiente | tras primeros drills |
+| OPS-009/010 calendario drills | completada | docs/runbook/drills.md — calendario por drill (frecuencia+trigger+owner+criterio), protocolo de re-drill (issue+evidencia, repetir desde cero, conservar ambos resultados) |
 | OPS-011..022 runbooks | completada | authelia/nginx/certs/vnc/novnc/terminal/disco/restore/rotación/restart-loop/401-403-500/upgrade — escritos con lecciones reales del proyecto |
 | OPS-023 runbooks validados por tercero | bloqueada-externo | requiere persona distinta del autor |
 | OPS-024/025 cobertura | completada | coverage_floors.py ratchet CI + config_migration rescatado de 0% |
@@ -122,10 +122,10 @@ tag firmado = decisión propietario).
 
 | ID | Estado | Evidencia |
 |---|---|---|
-| DOC-001 plataforma documental | pendiente | decisión mkdocs/docusaurus + infra publicación — diferible; guías navegables en repo |
+| DOC-001 plataforma documental | completada | ADR-016 — MkDocs Material + mike; alternativas evaluadas con razones de rechazo |
 | DOC-002 estructura por audiencia | completada | installation/user-guide/security/runbook/developer separados |
-| DOC-003/004 versionado+CI docs | pendiente | junto a DOC-001 |
-| DOC-005/006 búsqueda+aviso versión | pendiente | junto a DOC-001 |
+| DOC-003/004 versionado+CI docs | implementada-por-validar | mike deploy en runbook release (solo desde tag); job `docs` en CI con `mkdocs build --strict` — 0 warnings tras fix de enlaces huérfanos |
+| DOC-005/006 búsqueda+aviso versión | implementada-por-validar | plugin search del tema + selector de versión mike (banner en releases versionadas) |
 | DOC-007 instalación | completada | docs/installation/guide.md — validada contra install harness |
 | DOC-008 primer acceso/login | completada | getting-started.md + forward-auth |
 | DOC-009/010 escritorio/terminal | completada | user-guide/desktop.md, terminal.md existentes |
@@ -144,7 +144,7 @@ tag firmado = decisión propietario).
 | DOC-023 desarrolladores | completada | developer/guide.md |
 | DOC-024 extensiones DNS | completada | dns-providers.md |
 | DOC-025 release | completada | runbook/release.md |
-| DOC-026/027 referencia API/CLI | implementada-por-validar | openapi spec + políticas; referencia CLI exhaustiva pendiente generación |
+| DOC-026/027 referencia API/CLI | completada | openapi spec + tools/cli_reference.py → docs/api/cli-reference.md generado desde argparse (nunca a mano) + test anti-drift --check |
 | DOC-028 enlaces+ejemplos verificados | implementada-por-validar | comandos de guías nuevas verificados contra CLI real esta sesión |
 | UX-001 primer login/flujo | pendiente | **gap real**: no existe wizard de primer acceso — la mayor obra UI restante |
 | UX-002 MFA/step-up | implementada-por-validar | contextual, duración indicada, grant bound |
