@@ -342,6 +342,190 @@ def _resolve_static(root: str, path: str):
     return None
 
 
+def _controls_injection() -> str:
+    """Return the desktop audio/gamepad control-bar module (JS IIFE).
+
+    Injects two toggle buttons into the noVNC control bar — audio and
+    gamepad — so the operator manages both from the desktop session
+    itself instead of a separate portal page. Served only inside the
+    authenticated webutil.js bundle, same as the autologin defaults.
+
+    Endpoint resolution: behind the edge proxy the page origin is the
+    public one (port empty/443) and the services sit at the same-origin
+    paths /audio/ and /gamepad/; on direct access the raw service ports
+    are used instead. Audio playback uses MSE — the WS delivers
+    arbitrary slices of a continuous MP3 stream, which decodeAudioData
+    cannot parse (see AudioPage.tsx).
+    """
+    ports = json.dumps({
+        "audio": int(os.environ.get("AUDIO_STREAM_PORT", "7777")),
+        "gamepad": int(os.environ.get("GAMEPAD_PORT", "7788")),
+    })
+    return """
+;(() => {
+  const PORTS = __PORTS__;
+  const ICON_AUDIO = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">' +
+    '<path d="M3 9v6h4l5 5V4L7 9H3z"/>' +
+    '<path d="M16 8.8a4.4 4.4 0 010 6.4v-1.7a2.7 2.7 0 000-3z"/>' +
+    '<path d="M16 5.5a8 8 0 010 13v-1.8a6.2 6.2 0 000-9.4z"/></svg>');
+  const ICON_PAD = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white">' +
+    '<path d="M7.5 8h9a5.5 5.5 0 015.4 6.6l-.5 2.5a2.6 2.6 0 01-4.4 1.2L14.5 15h-5' +
+    'l-2.5 3.3a2.6 2.6 0 01-4.4-1.2l-.5-2.5A5.5 5.5 0 017.5 8z"/>' +
+    '<circle cx="9" cy="11.5" r="1.1" fill="#000"/>' +
+    '<circle cx="15.5" cy="11" r="1" fill="#000"/>' +
+    '<circle cx="17" cy="12.5" r="1" fill="#000"/></svg>');
+
+  const wsUrl = (path, port) => {
+    const tls = window.location.protocol === 'https:';
+    const scheme = tls ? 'wss' : 'ws';
+    const edge = window.location.port === '' || window.location.port === '443';
+    if (edge) return scheme + '://' + window.location.host + path;
+    return scheme + '://' + window.location.hostname + ':' + port + '/';
+  };
+
+  const mkButton = (id, icon, title) => {
+    const b = document.createElement('input');
+    b.type = 'image';
+    b.id = id;
+    b.className = 'noVNC_button';
+    b.src = icon;
+    b.alt = title;
+    b.title = title;
+    return b;
+  };
+
+  // ---- Audio toggle: MSE pipeline over the /audio/ stream ----
+  const audio = { ws: null, el: null, ms: null, sb: null, queue: [], url: null, btn: null };
+  const audioFlush = () => {
+    const sb = audio.sb;
+    if (!sb || sb.updating) return;
+    const chunk = audio.queue.shift();
+    if (!chunk) return;
+    try { sb.appendBuffer(chunk); } catch { /* live stream tolerates gaps */ }
+  };
+  const audioStop = () => {
+    if (audio.ws) { try { audio.ws.close(); } catch { /* noop */ } audio.ws = null; }
+    audio.queue = [];
+    audio.sb = null;
+    if (audio.ms && audio.ms.readyState === 'open') {
+      try { audio.ms.endOfStream(); } catch { /* noop */ }
+    }
+    audio.ms = null;
+    if (audio.el) {
+      audio.el.pause();
+      if (audio.url) URL.revokeObjectURL(audio.url);
+      audio.el.removeAttribute('src');
+      audio.el.load();
+      audio.el = null;
+      audio.url = null;
+    }
+    if (audio.btn) audio.btn.classList.remove('noVNC_selected');
+  };
+  const audioStart = () => {
+    if (!window.MediaSource || !MediaSource.isTypeSupported('audio/mpeg')) return;
+    const ms = new MediaSource();
+    audio.ms = ms;
+    const el = new Audio();
+    audio.el = el;
+    audio.url = URL.createObjectURL(ms);
+    el.src = audio.url;
+    ms.addEventListener('sourceopen', () => {
+      if (audio.ms !== ms) return;
+      try {
+        const sb = ms.addSourceBuffer('audio/mpeg');
+        sb.mode = 'sequence';
+        audio.sb = sb;
+        sb.addEventListener('updateend', () => {
+          // Prune the endless live buffer: keep at most ~30s behind
+          // the playhead or memory grows until the tab dies.
+          try {
+            if (!sb.updating && sb.buffered.length > 0 &&
+                el.currentTime - sb.buffered.start(0) > 30) {
+              sb.remove(sb.buffered.start(0), el.currentTime - 10);
+            }
+          } catch { /* best-effort */ }
+          audioFlush();
+        });
+        audioFlush();
+        el.play().catch(() => {});
+      } catch { audioStop(); }
+    });
+    const ws = new WebSocket(wsUrl('/audio/', PORTS.audio));
+    ws.binaryType = 'arraybuffer';
+    audio.ws = ws;
+    ws.onmessage = (ev) => {
+      if (typeof ev.data === 'string') return;
+      audio.queue.push(ev.data);
+      audioFlush();
+    };
+    ws.onclose = audioStop;
+    ws.onerror = audioStop;
+    if (audio.btn) audio.btn.classList.add('noVNC_selected');
+  };
+
+  // ---- Gamepad toggle: poll the local pad, forward over /gamepad/ ----
+  const pad = { ws: null, raf: 0, prev: [], btn: null, index: null };
+  const padStop = () => {
+    if (pad.raf) cancelAnimationFrame(pad.raf);
+    pad.raf = 0;
+    if (pad.ws) { try { pad.ws.close(); } catch { /* noop */ } pad.ws = null; }
+    if (pad.btn) pad.btn.classList.remove('noVNC_selected');
+  };
+  const padPoll = () => {
+    const ws = pad.ws;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let gp = null;
+    for (const p of pads) { if (p && p.connected) { gp = p; break; } }
+    if (ws && ws.readyState === WebSocket.OPEN && gp) {
+      gp.buttons.forEach((b, i) => {
+        const v = b.pressed ? 1 : 0;
+        if (pad.prev[i] !== v) {
+          pad.prev[i] = v;
+          ws.send(JSON.stringify({ type: 'button', button: 'button_' + i, value: v }));
+        }
+      });
+      gp.axes.forEach((a, i) => {
+        ws.send(JSON.stringify({ type: 'axis', axis: 'axis_' + i, value: a }));
+      });
+    }
+    pad.raf = requestAnimationFrame(padPoll);
+  };
+  const padStart = () => {
+    const ws = new WebSocket(wsUrl('/gamepad/', PORTS.gamepad));
+    pad.ws = ws;
+    ws.onopen = () => {
+      if (pad.btn) pad.btn.classList.add('noVNC_selected');
+      pad.raf = requestAnimationFrame(padPoll);
+    };
+    ws.onclose = padStop;
+    ws.onerror = padStop;
+  };
+
+  const install = () => {
+    const bar = document.getElementById('noVNC_control_bar');
+    if (!bar || document.getElementById('vrs_audio_button')) return;
+    const anchor = document.getElementById('noVNC_settings_button');
+    const aBtn = mkButton('vrs_audio_button', ICON_AUDIO, 'Toggle desktop audio');
+    const gBtn = mkButton('vrs_gamepad_button', ICON_PAD, 'Toggle gamepad forwarding');
+    audio.btn = aBtn;
+    pad.btn = gBtn;
+    aBtn.addEventListener('click', () => (audio.ws ? audioStop() : audioStart()));
+    gBtn.addEventListener('click', () => (pad.ws ? padStop() : padStart()));
+    bar.insertBefore(gBtn, anchor);
+    bar.insertBefore(aBtn, anchor);
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', install);
+  } else {
+    install();
+  }
+})();
+""".replace("__PORTS__", ports)
+
+
 def _autologin_webutil(root: str):
     """Return app/webutil.js with the VNC credentials injected as
     ``getConfigVar`` defaults — ``None`` when unavailable.
@@ -402,7 +586,7 @@ def _autologin_webutil(root: str):
   window.setInterval(beat, 4 * 60 * 1000);
 })();
 """
-    return src.replace(anchor, inject) + heartbeat
+    return src.replace(anchor, inject) + heartbeat + _controls_injection()
 
 
 def make_app(novnc_dir: str | None = None):

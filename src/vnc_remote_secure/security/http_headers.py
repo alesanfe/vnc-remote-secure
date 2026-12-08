@@ -40,6 +40,10 @@ DEFAULT_CSP = (
     "script-src 'self'; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; "
+    # blob: media — MSE live streaming (audio receiver, desktop audio
+    # toggle) plays through object URLs; without media-src the default
+    # 'self' fallback silently blocks them.
+    "media-src 'self' blob:; "
     "connect-src 'self' wss: ws:; "
     "font-src 'self'; "
     "object-src 'none'; "

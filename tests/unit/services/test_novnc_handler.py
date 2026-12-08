@@ -151,3 +151,37 @@ def test_autologin_webutil_includes_session_heartbeat(tmp_path, monkeypatch):
     assert "session-refresh" in patched
     assert "setInterval" in patched
     assert "credentials: 'same-origin'" in patched
+
+
+def test_autologin_webutil_includes_desktop_controls(tmp_path, monkeypatch):
+    """The served webutil patch carries the audio/gamepad control-bar module."""
+    monkeypatch.setenv("VNC_PASSWORD", "secret")
+    monkeypatch.setenv("AUDIO_STREAM_PORT", "7777")
+    monkeypatch.setenv("GAMEPAD_PORT", "7788")
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "webutil.js").write_text(
+        "export function getConfigVar(name, defVal) {\n"
+        "const val = getHashVar(name);\n"
+        "return val || defVal;\n"
+        "}\n"
+    )
+    patched = novnc._autologin_webutil(str(tmp_path))
+    assert "noVNC_control_bar" in patched
+    assert "vrs_audio_button" in patched
+    assert "vrs_gamepad_button" in patched
+    assert "MediaSource" in patched
+    assert "audio/mpeg" in patched
+    assert "button_" in patched
+    assert "axis_" in patched
+    assert "7777" in patched
+    assert "7788" in patched
+    # No double-encoded SVG color fills.
+    assert "%23000" not in patched
+
+
+def test_controls_injection_edge_vs_direct_urls():
+    """Same-origin paths behind the edge, raw service ports on direct access."""
+    js = novnc._controls_injection()
+    assert "window.location.port === '443'" in js
+    assert "wsUrl('/audio/'" in js
+    assert "wsUrl('/gamepad/'" in js
