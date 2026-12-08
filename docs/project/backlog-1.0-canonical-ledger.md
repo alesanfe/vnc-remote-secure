@@ -107,8 +107,8 @@ tag firmado = decisión propietario).
 | ID | Estado | Evidencia |
 |---|---|---|
 | OPS-001 escenarios+RTO/RPO | completada | docs/runbook/slo.md |
-| OPS-002..006 drills físicos | bloqueada-externo | restore host limpio, pérdida .env/secretos, corrupción shared state, rollback release — requieren ventana/host; harness automatizado existe para varios |
-| OPS-007/008 RTO/RPO medidos | pendiente | dependen de los drills |
+| OPS-002..006 drills físicos | bloqueada-externo | restore host limpio, pérdida .env/secretos, corrupción shared state, rollback release — requieren ventana/host; harness automatizado existe para varios. **Ejercidos en vivo (08-dic)**: D6 corrupción audit (BROKEN→INTACT verificado) + D7 kill proceso (watchdog RTO 21s) — docs/reports/drill-2026-12-08.md |
+| OPS-007/008 RTO/RPO medidos | implementada-por-validar | parcial medido: proceso 21s (bound 30s tick), restore .env 0.28s, detección audit <1s — RTO host completo pendiente D1/D10 |
 | OPS-009/010 calendario drills | completada | docs/runbook/drills.md — calendario por drill (frecuencia+trigger+owner+criterio), protocolo de re-drill (issue+evidencia, repetir desde cero, conservar ambos resultados) |
 | OPS-011..022 runbooks | completada | authelia/nginx/certs/vnc/novnc/terminal/disco/restore/rotación/restart-loop/401-403-500/upgrade — escritos con lecciones reales del proyecto |
 | OPS-023 runbooks validados por tercero | bloqueada-externo | requiere persona distinta del autor |
@@ -116,7 +116,7 @@ tag firmado = decisión propietario).
 | OPS-026 DORA | implementada-por-validar | tools/dora_metrics.py computa desde git + metodología anti-gaming |
 | OPS-027/028 revisión seguridad+readiness | implementada-por-validar | risks-1.0 + evidence layout |
 | OPS-029 tag v0.7.0 | bloqueada-externo | — |
-| OBS-001..010 observabilidad | implementada-por-validar | JSON logs+scrub, prometheus export, alertas Discord/webhook/SMTP; end-to-end alertas pendiente validar en vivo; privacidad inventariada |
+| OBS-001..010 observabilidad | implementada-por-validar | JSON logs+scrub, prometheus export, alertas Discord/webhook/SMTP; **OBS-008 validado en vivo**: dispatch webhook real → DNS-pin → POST → firma HMAC verificada contra listener local; guard SSRF rechaza file://, privado por defecto y endpoint muerto→False |
 
 ## v0.8.0 — DOC/UX
 
