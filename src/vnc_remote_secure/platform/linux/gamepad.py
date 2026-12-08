@@ -86,11 +86,68 @@ class LinuxInputInjector:
                 },
                 name="VNC Remote Virtual Gamepad",
             )
+            self._open_to_desktop_user()
             return True
         except Exception:
             logger.exception("Failed to create uinput device:")
             logger.exception("  Ensure uinput is accessible: sudo chmod 0666 /dev/uinput")
             return False
+
+    def _open_to_desktop_user(self):
+        """Grant the isolated desktop session read access to the nodes.
+
+        uinput nodes are always created root:input 0660 — the desktop
+        session runs as a different uid and its applications (Chromium
+        Gamepad API, emulators) cannot even enumerate the virtual pad.
+        udev rules cannot be relied on here (ATTRS matching on virtual
+        input devices is unreliable across distros), so chgrp the event
+        and js nodes to the desktop user's PRIMARY group — always
+        present in its processes, unlike supplementary groups which are
+        frozen at spawn time. Uses the same passwordless sudo the spawn
+        path already depends on; best-effort — injection still works
+        for clients forwarding to non-isolated sessions.
+        """
+        import grp
+        import os
+        import pwd
+        import subprocess
+
+        desktop_user = os.environ.get("VNC_DESKTOP_USER", "").strip()
+        if not desktop_user:
+            return
+        try:
+            gid = pwd.getpwnam(desktop_user).pw_gid
+            group = grp.getgrgid(gid).gr_name
+        except (KeyError, AttributeError):
+            return
+        nodes = []
+        try:
+            # evdev exposes the created device as an InputDevice object
+            # (NOT a plain path string) — ``.path`` is the event node.
+            devpath = getattr(getattr(self.uinput, "device", None), "path", None)
+            if devpath and devpath.startswith("/dev/input/event"):
+                nodes.append(devpath)
+                # The jsN companion lives in the same sysfs input device
+                # directory — precise, unlike guessing by minor numbers.
+                import glob
+
+                evname = devpath.rsplit("/", 1)[-1]
+                for js in glob.glob(f"/sys/class/input/{evname}/device/js[0-9]*"):
+                    nodes.append("/dev/input/" + js.rsplit("/", 1)[-1])
+        except Exception:  # noqa: BLE001 - best-effort
+            pass
+        for node in nodes:
+            try:
+                subprocess.run(
+                    ["sudo", "-n", "chgrp", group, node],
+                    capture_output=True, timeout=5, check=False,
+                )
+                subprocess.run(
+                    ["sudo", "-n", "chmod", "0640", node],
+                    capture_output=True, timeout=5, check=False,
+                )
+            except Exception:  # noqa: BLE001
+                pass
 
     def inject_button(self, button, value):
         """Inject button."""

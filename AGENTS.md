@@ -558,6 +558,16 @@ websockify port or `/health/ready` instead.
 - The virtual device (`VNC Remote Virtual Gamepad`) is created on first client
   input, not at service startup — absence at idle is expected.
 
+## Gamepad multiusuario (Pi) — permisos del dispositivo virtual
+
+Los nodos uinput nacen `root:input 0660` siempre — chromium en la
+sesión (usuario vnc-desktop) no podía ni enumerar el mando virtual.
+El inyector (`platform/linux/gamepad.py`) hace chgrp del event/js al
+grupo primario de vnc-desktop tras crear el dispositivo (las udev
+rules con ATTRS{name} no son fiables en dispositivos virtuales).
+Además `/dev/uinput` pertenece a alesanfe por udev (ver sección de
+deploy) — no usar grupos suplementarios: quedan congelados al spawn.
+
 ## Audio multiusuario (Pi) — arquitectura
 
 La sesión de escritorio corre como `vnc-desktop` (uid 993) pero PipeWire
