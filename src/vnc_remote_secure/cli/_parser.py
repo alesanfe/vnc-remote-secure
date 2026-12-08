@@ -190,6 +190,13 @@ def _add_secrets_args(subparsers):
         "check", help="Aggregated audit: posture + config + listeners + doctor"
     )
     _add_common_args(p_schk, suppress_defaults=True)
+    p_unl = p_sec_sub.add_parser(
+        "unlock", help="Clear auth rate-limit lockouts (recovery path)"
+    )
+    p_unl.add_argument(
+        "--key", help="Clear only this IP/key (default: all lockouts)"
+    )
+    _add_common_args(p_unl, suppress_defaults=True)
     p_sec.set_defaults(func=cmd_security)
 
 

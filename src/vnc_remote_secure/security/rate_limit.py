@@ -19,7 +19,7 @@ from vnc_remote_secure.security.shared_state import get_backend
 # Default limits (configurable via env vars)
 DEFAULT_MAX_ATTEMPTS = 5
 DEFAULT_LOCKOUT_SECONDS = 900  # 15 minutes
-DEFAULT_LOCKOUT_MAX_SECONDS = 86400  # 24 h cap on escalation
+DEFAULT_LOCKOUT_MAX_SECONDS = 1800  # 30 min cap on escalation
 DEFAULT_WINDOW_SECONDS = 600  # 10 minutes
 
 # Shared-state namespaces.

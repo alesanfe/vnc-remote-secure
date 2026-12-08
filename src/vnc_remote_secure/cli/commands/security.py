@@ -30,9 +30,7 @@ def _security_check(args) -> int:
 
     print(f"\nResult: {critical} critical, {warnings} warnings")
     if critical:
-        print(
-            "Security check FAILED — resolve critical findings " "before exposing this deployment."
-        )
+        print("Security check FAILED — resolve critical findings before exposing this deployment.")
         return 1
     print("Security check passed.")
     return 0
@@ -46,7 +44,7 @@ def _posture_section() -> tuple[int, int]:
         report = calculate_posture()
         score = report.get("score", 0)
         blocking = report.get("blocking_findings", [])
-        print(f"Posture score: {score}/100 " f"({report.get('summary', '')})")
+        print(f"Posture score: {score}/100 ({report.get('summary', '')})")
         critical = len(blocking)
         for f in blocking:
             print(f"  [CRITICAL] {f.get('message', f)}")
@@ -115,11 +113,65 @@ def _doctor_security_section() -> tuple[int, int]:
         return 0, 0
 
 
+def _security_unlock(args) -> int:
+    """Clear auth rate-limit lockouts — the operator recovery path.
+
+    Lockouts exist to slow brute force, but a misconfigured client in
+    a retry loop can poison an IP (even a shared NAT egress) for the
+    full escalation ceiling. The operator with shell access is already
+    fully trusted, so clearing is not a security regression: it is the
+    documented recovery path. Without ``--key`` everything is cleared;
+    with ``--key <ip>`` only that key (both the bare and ``ip:`` forms).
+    """
+    from vnc_remote_secure.security.rate_limit import (
+        _NS_ATTEMPTS,
+        _NS_LOCKOUTS,
+        _NS_STRIKES,
+        RateLimiter,
+    )
+    from vnc_remote_secure.security.shared_state import get_backend
+
+    backend = get_backend()
+    key = getattr(args, "key", None)
+    limiter = RateLimiter()
+    cleared = 0
+
+    def _purge_one(k):
+        nonlocal cleared
+        attempts = backend.list_keys(_NS_ATTEMPTS, prefix=k + limiter._SEP)
+        backend.delete_many(_NS_ATTEMPTS, attempts)
+        for ns in (_NS_LOCKOUTS, _NS_STRIKES):
+            if backend.delete(ns, k):
+                cleared += 1
+        cleared += len(attempts)
+
+    if key:
+        _purge_one(key)
+        if not key.startswith("ip:"):
+            _purge_one(f"ip:{key}")
+        print(f"Cleared rate-limit state for {key} ({cleared} records).")
+        return 0
+
+    # No key: enumerate every lockout key and purge each, plus any
+    # attempt records whose prefix matches a locked key.
+    lockout_keys = backend.list_keys(_NS_LOCKOUTS, prefix="")
+    if not lockout_keys:
+        # Lockouts empty — still sweep bare attempts for hygiene.
+        all_attempts = backend.list_keys(_NS_ATTEMPTS, prefix="")
+        backend.delete_many(_NS_ATTEMPTS, all_attempts)
+        print(f"No active lockouts. Cleared {len(all_attempts)} stray attempt records.")
+        return 0
+    for k in lockout_keys:
+        _purge_one(k)
+    print(f"Cleared {len(lockout_keys)} lockout(s) and associated state ({cleared} records).")
+    return 0
+
+
 def cmd_security(args):
     """Security umbrella (check)."""
-    actions = {"check": _security_check}
+    actions = {"check": _security_check, "unlock": _security_unlock}
     handler = actions.get(getattr(args, "security_action", ""))
     if handler is None:
-        print(f"Unknown security action: " f"{getattr(args, 'security_action', '')}")
+        print(f"Unknown security action: {getattr(args, 'security_action', '')}")
         return 1
     return handler(args)

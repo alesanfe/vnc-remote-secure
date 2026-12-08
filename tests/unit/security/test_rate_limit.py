@@ -104,6 +104,50 @@ class TestLockoutEscalation:
         rl.record_success("u")
         assert rl._next_lockout("u") == rl.lockout_seconds
 
+    def test_default_ceiling_is_thirty_minutes(self):
+        """Regression: the escalation ceiling must stay humane.
+
+        A misconfigured client in a retry loop (or a shared-NAT
+        attacker) must never be able to push lockouts beyond 30 min —
+        the 24 h ceiling turned a simple auth mismatch into a
+        day-long self-inflicted denial of service.
+        """
+        rl = RateLimiter(max_attempts=1, lockout_seconds=900, window_seconds=60)
+        dur = 0
+        for _ in range(10):
+            dur = rl._next_lockout("u")
+        assert dur <= 1800
+        assert rl.lockout_max_seconds == 1800
+
+
+class TestSecurityUnlockCli:
+    def test_unlock_clears_lockout_and_strikes(self, capsys):
+        """The operator recovery path must clear every namespace."""
+        import argparse
+
+        from vnc_remote_secure.cli.commands.security import _security_unlock
+
+        rl = RateLimiter(max_attempts=1, lockout_seconds=60, window_seconds=60)
+        rl.record_failure("10.0.0.9")
+        assert rl.is_locked("10.0.0.9")
+        args = argparse.Namespace(key=None)
+        assert _security_unlock(args) == 0
+        assert not rl.is_locked("10.0.0.9")
+        assert rl._next_lockout("10.0.0.9") == rl.lockout_seconds
+
+    def test_unlock_key_scoped(self, capsys):
+        import argparse
+
+        from vnc_remote_secure.cli.commands.security import _security_unlock
+
+        rl = RateLimiter(max_attempts=1, lockout_seconds=60, window_seconds=60)
+        rl.record_failure("10.0.0.1")
+        rl.record_failure("10.0.0.2")
+        args = argparse.Namespace(key="10.0.0.1")
+        assert _security_unlock(args) == 0
+        assert not rl.is_locked("10.0.0.1")
+        assert rl.is_locked("10.0.0.2")
+
 
 class TestCheckRateLimitEdges:
     def test_corrupt_counter_fails_closed(self, monkeypatch):
