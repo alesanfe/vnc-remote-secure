@@ -13,6 +13,12 @@ high/critical privately.
 - URL: https://calif.io/patch-the-planet
 - No age requirement found — submittable today.
 
+**SUBMITTED 2026-12-08** — nomination sent via the official form
+(formspree endpoint, HTTP 200) with the owner contact email from `.env`.
+Next step: watch alex.0002002@gmail.com for confirmation/triage mail
+(Formspree may send a first-use verification). Reports, if any, arrive
+privately at that address.
+
 Submission text:
 
 
