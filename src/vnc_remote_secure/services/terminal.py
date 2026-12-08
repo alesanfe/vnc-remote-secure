@@ -459,7 +459,7 @@ class TerminalWebSocket:
         fut.add_done_callback(_discard)
         return fut
 
-    def _step_up_required(self, session_cookie, bearer, op_sid=""):
+    def _step_up_required(self, session_cookie, bearer, op_sid="", close_on_fail=True):
         """Enforce AAL2 step-up for operator sessions — a fresh single-use
         grant bound to ``open_terminal`` on this session, minted by
         ``POST /api/v1/step-up`` after the operator re-presents password
@@ -478,7 +478,8 @@ class TerminalWebSocket:
         _authed, ws_user = check_authenticated(session_cookie, bearer)
         if ws_user:
             if not consume_step_up(ws_user, "open_terminal", "", sid=op_sid):
-                self.close(code=1008, reason="step-up required")
+                if close_on_fail:
+                    self.close(code=1008, reason="step-up required")
                 return False
             from vnc_remote_secure.security.auth_policy import (
                 auth_context_for,
@@ -489,7 +490,8 @@ class TerminalWebSocket:
             sid = session_id_for_cookie(session_cookie) if session_cookie else None
             decision = evaluate("open_terminal", auth_context_for(sid or ""))
             if not decision.allowed:
-                self.close(code=1008, reason=f"Auth policy: {decision.reason_code}")
+                if close_on_fail:
+                    self.close(code=1008, reason=f"Auth policy: {decision.reason_code}")
                 return False
         return True
 
@@ -568,8 +570,18 @@ class TerminalWebSocket:
                 client_ip=client_ip_from(self.request.headers, self.request.remote_ip),
             )
         if not self._step_up_required(
-            session_cookie, bearer, op_sid=cookie_value(cookie, "vnc_op")
+            session_cookie, bearer, op_sid=cookie_value(cookie, "vnc_op"), close_on_fail=False
         ):
+            if (
+                _basic_auth_enabled()
+                and auth
+                and check_terminal_auth(
+                    auth, client_ip=client_ip_from(self.request.headers, self.request.remote_ip)
+                )
+            ):
+                self._ws_conn_id = None
+                return True
+            self.close(code=1008, reason="step-up required")
             return False
         # Register the connection so revocation can close it live.
         token = eph or bearer or session_cookie
